@@ -19,10 +19,23 @@ import { AppModule } from './app.module.js';
 
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 
+/**
+ * Bootstraps the PERFUMIA NestJS application.
+ *
+ * Responsibilities:
+ * - Create the application with raw-body support for Stripe webhooks.
+ * - Configure Helmet, CORS, validation, exception handling, and Swagger.
+ * - Start the HTTP server on the configured port.
+ *
+ * @author All Team
+ */
 async function bootstrap() {
   const app =
     await NestFactory.create(
       AppModule,
+      {
+        rawBody: true,
+      },
     );
 
   app.enableShutdownHooks();
@@ -89,6 +102,8 @@ async function bootstrap() {
     allowedHeaders: [
       'Content-Type',
       'Authorization',
+      'X-Guest-Token',
+      'X-Hardware-Key',
     ],
   });
 

@@ -1,0 +1,129 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiHeader,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { Public } from '../../common/decorators/public.decorator.js';
+import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
+import { ReportHardwareErrorDto } from './dto/report-hardware-error.dto.js';
+import { UpdateHardwareStatusDto } from './dto/update-hardware-status.dto.js';
+import { HardwareKeyGuard } from './hardware-key.guard.js';
+import { HardwareService } from './hardware.service.js';
+
+/**
+ * Provides system-only endpoints consumed by the Raspberry Pi or hardware controller.
+ *
+ * Responsibilities:
+ * - Claim the next queued hardware job.
+ * - Return execution payloads.
+ * - Report hardware state transitions.
+ * - Record hardware errors and retries.
+ *
+ * Base route:
+ * /system/hardware
+ *
+ * @author Malak
+ */
+@ApiTags('System Hardware')
+@ApiHeader({
+  name:
+    'X-Hardware-Key',
+  required:
+    true,
+})
+@Public()
+@UseGuards(
+  HardwareKeyGuard,
+)
+@RateLimit(240, 60_000)
+@Controller('system/hardware')
+export class HardwareController {
+  constructor(
+    private readonly service: HardwareService,
+  ) {}
+
+  /**
+   * Claims and returns the next queued hardware job for execution.
+   *
+   * POST /system/hardware/jobs/next
+   */
+  @Post('jobs/next')
+  next() {
+    return this.service.claimNextJob();
+  }
+
+  /**
+   * Returns the execution payload for a specific hardware job.
+   *
+   * GET /system/hardware/jobs/:id
+   */
+  @Get('jobs/:id')
+  get(
+    @Param('id')
+    id: string,
+  ) {
+    return this.service.getJobPayload(
+      id,
+    );
+  }
+
+  /**
+   * Applies a validated hardware-job state transition.
+   *
+   * PATCH /system/hardware/jobs/:id/status
+   */
+  @Patch('jobs/:id/status')
+  updateStatus(
+    @Param('id')
+    id: string,
+    @Body()
+    dto: UpdateHardwareStatusDto,
+  ) {
+    return this.service.updateStatus(
+      id,
+      dto,
+    );
+  }
+
+  /**
+   * Records a hardware execution error and updates the affected job.
+   *
+   * POST /system/hardware/jobs/:id/error
+   */
+  @Post('jobs/:id/error')
+  reportError(
+    @Param('id')
+    id: string,
+    @Body()
+    dto: ReportHardwareErrorDto,
+  ) {
+    return this.service.reportError(
+      id,
+      dto,
+    );
+  }
+
+  /**
+   * Retries an eligible failed hardware job within the configured retry limit.
+   *
+   * POST /system/hardware/jobs/:id/retry
+   */
+  @Post('jobs/:id/retry')
+  retry(
+    @Param('id')
+    id: string,
+  ) {
+    return this.service.retry(
+      id,
+    );
+  }
+}

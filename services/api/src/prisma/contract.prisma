@@ -106,6 +106,14 @@ enum PaymentStatus {
   PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED"
 }
 
+enum InvoiceStatus {
+  @@type("pg/text@1")
+
+  ISSUED   = "ISSUED"
+  VOID     = "VOID"
+  REFUNDED = "REFUNDED"
+}
+
 enum NotificationType {
   @@type("pg/text@1")
 
@@ -114,6 +122,15 @@ enum NotificationType {
   SUPPORT   = "SUPPORT"
   SYSTEM    = "SYSTEM"
   PROMOTION = "PROMOTION"
+}
+
+
+enum PushPlatform {
+  @@type("pg/text@1")
+
+  ANDROID = "ANDROID"
+  IOS     = "IOS"
+  WEB     = "WEB"
 }
 
 enum SupportTicketCategory {
@@ -156,10 +173,11 @@ enum ContactMessageStatus {
 enum AiProvider {
   @@type("pg/text@1")
 
-  OPENAI    = "OPENAI"
-  GOOGLE    = "GOOGLE"
-  ANTHROPIC = "ANTHROPIC"
-  OTHER     = "OTHER"
+  OPENAI     = "OPENAI"
+  OPENROUTER = "OPENROUTER"
+  GOOGLE     = "GOOGLE"
+  ANTHROPIC  = "ANTHROPIC"
+  OTHER      = "OTHER"
 }
 
 enum AiModelPurpose {
@@ -209,9 +227,11 @@ model User {
   preferences     GiftPreference[]
   orders          Order[]
   payments        Payment[]
+  invoices        Invoice[]
   notifications   Notification[]
   supportTickets  SupportTicket[]
   contactMessages ContactMessage[]
+  pushDevices      PushDevice[]
 
   settings UserSettings?
 
@@ -247,6 +267,47 @@ model UserSettings {
 
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
+
+  @@rls
+}
+
+
+
+// ======================================================
+// PUSH NOTIFICATION DEVICES
+// ======================================================
+
+model PushDevice {
+  id Uuid @id @default(uuid())
+
+  userId Uuid
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  // Firebase Installation ID (FID).
+  // This identifies one installed PERFUMIA app instance.
+  firebaseInstallationId String @unique
+
+  // Optional Firebase App ID snapshot for diagnostics.
+  // Example:
+  // 1:123456789:android:abcdef
+  firebaseAppId String?
+
+  platform PushPlatform
+
+  active Boolean @default(true)
+
+  lastSeenAt DateTime?
+
+  createdAt temporal.createdAt()
+  updatedAt temporal.updatedAt()
+
+  @@index([userId, active])
+  @@index([platform, active])
 
   @@rls
 }
@@ -358,6 +419,8 @@ model Bin {
 
   @@unique([row, column])
 
+  @@index([perfumeId])
+
   @@rls
 }
 
@@ -378,12 +441,23 @@ model GiftPreference {
     onDelete: SetNull
   )
 
+  // Guest ownership token. Only a SHA-256 hash is stored.
+  guestTokenHash String? @unique
+  guestTokenExpiresAt DateTime?
+
   // Recipient does NOT need a PERFUMIA account.
   // This is the name printed on the gift.
   recipientName String
 
-  // Optional AI recommendation signal.
+  // Optional AI recommendation signals.
   age Int?
+
+  // FEMALE / MALE / OTHER / PREFER_NOT_TO_SAY
+  recipientGender String?
+
+  // Example:
+  // ["fashion", "flowers", "travel"]
+  interests String[] @default([])
 
   budget Numeric(10, 2)
 
@@ -416,6 +490,9 @@ model GiftPreference {
   order Order?
 
   createdAt temporal.createdAt()
+
+  @@index([userId, createdAt])
+  @@index([guestTokenExpiresAt])
 
   @@rls
 }
@@ -455,6 +532,9 @@ model RecommendationRun {
 
   createdAt temporal.createdAt()
 
+  @@index([preferenceId, createdAt])
+  @@index([aiModelId])
+
   @@rls
 }
 
@@ -493,6 +573,8 @@ model RecommendationItem {
 
   @@unique([runId, rank])
   @@unique([runId, perfumeId])
+
+  @@index([perfumeId])
 
   @@rls
 }
@@ -555,6 +637,8 @@ model Order {
 
   payments Payment[]
 
+  invoice Invoice?
+
   notifications Notification[]
 
   supportTickets SupportTicket[]
@@ -563,6 +647,11 @@ model Order {
 
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([selectedPerfumeId])
+  @@index([contactEmail, userId])
 
   @@rls
 }
@@ -656,10 +745,67 @@ model Payment {
 
   events PaymentEvent[]
 
+  invoice Invoice?
+
   supportTickets SupportTicket[]
 
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
+
+  @@index([userId, createdAt])
+  @@index([orderId, createdAt])
+  @@index([status, createdAt])
+
+  @@rls
+}
+
+model Invoice {
+  id Uuid @id @default(uuid())
+
+  invoiceNumber String @unique
+
+  // NULL while the purchase still belongs to a Guest.
+  // GuestClaimService links it after verified registration.
+  userId Uuid?
+
+  user User? @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  orderId Uuid @unique
+
+  order Order @relation(
+    fields: [orderId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  paymentId Uuid @unique
+
+  payment Payment @relation(
+    fields: [paymentId],
+    references: [id]
+  )
+
+  contactEmail String?
+
+  subtotal Numeric(10, 2)
+  total    Numeric(10, 2)
+
+  currency String @default("USD")
+
+  status InvoiceStatus @default(ISSUED)
+
+  issuedAt temporal.createdAt()
+
+  createdAt temporal.createdAt()
+  updatedAt temporal.updatedAt()
+
+  @@index([userId, issuedAt])
+  @@index([status, issuedAt])
+  @@index([contactEmail, userId])
 
   @@rls
 }
@@ -693,6 +839,8 @@ model PaymentEvent {
   processedAt DateTime?
 
   createdAt temporal.createdAt()
+
+  @@index([paymentId, createdAt])
 
   @@rls
 }
@@ -744,6 +892,10 @@ model InventoryMovement {
 
   createdAt temporal.createdAt()
 
+  @@index([orderId, createdAt])
+  @@index([binId, createdAt])
+  @@index([perfumeId, createdAt])
+
   @@rls
 }
 
@@ -788,6 +940,9 @@ model HardwareJob {
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
+  @@index([targetBinId])
+  @@index([status, createdAt])
+
   @@rls
 }
 
@@ -822,6 +977,8 @@ model HardwareJobEvent {
   details Jsonb?
 
   createdAt temporal.createdAt()
+
+  @@index([jobId, createdAt])
 
   @@rls
 }
@@ -858,11 +1015,17 @@ model Notification {
 
   message String
 
+  // Optional idempotency key for event-driven notifications.
+  dedupeKey String? @unique
+
   read Boolean @default(false)
 
   readAt DateTime?
 
   createdAt temporal.createdAt()
+
+  @@index([userId, read, createdAt])
+  @@index([orderId])
 
   @@rls
 }
@@ -928,6 +1091,11 @@ model SupportTicket {
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
+  @@index([userId, createdAt])
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([status, createdAt])
+
   @@rls
 }
 
@@ -974,6 +1142,8 @@ model SupportTicketAttachment {
 
   createdAt temporal.createdAt()
 
+  @@index([ticketId, createdAt])
+
   @@rls
 }
 
@@ -1012,6 +1182,10 @@ model ContactMessage {
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
 
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([email, createdAt])
+
   @@rls
 }
 
@@ -1030,7 +1204,13 @@ model AiModel {
 
   provider AiProvider
 
-  // Actual provider model ID.
+  // Actual provider model ID selected by Admin.
+  //
+  // For OPENROUTER use the complete OpenRouter model slug.
+  // Examples:
+  // google/gemini-2.5-flash
+  // openai/gpt-5-mini
+  // anthropic/claude-sonnet-4
   modelIdentifier String
 
   purpose AiModelPurpose @default(PERFUME_RECOMMENDATION)

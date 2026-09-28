@@ -28,6 +28,11 @@ const allowedOrigins =
     )
     .filter(Boolean);
 
+/**
+ * Provides Socket.IO realtime delivery for user, administrator, order, and hardware status events.
+ *
+ * @author Malak
+ */
 @WebSocketGateway({
   namespace:
     '/realtime',
@@ -52,6 +57,9 @@ export class RealtimeGateway
     private readonly prisma: PrismaService,
   ) {}
 
+  /**
+   * Authenticates a socket connection and joins user- or admin-specific realtime rooms.
+   */
   async handleConnection(
     client: Socket,
   ) {
@@ -211,6 +219,9 @@ export class RealtimeGateway
   /*
    * Send to a logged-in user.
    */
+  /**
+   * Emits a realtime event to a specific authenticated user room.
+   */
   emitToUser(
     userId: string,
     event: string,
@@ -228,6 +239,9 @@ export class RealtimeGateway
 
   /*
    * Send to Admin dashboard.
+   */
+  /**
+   * Emits a realtime event to all connected administrator clients.
    */
   emitToAdmins(
     event: string,
@@ -248,6 +262,9 @@ export class RealtimeGateway
    *
    * Guest     → order room
    * User      → user room
+   */
+  /**
+   * Broadcasts an order-status update to the relevant user and administrator listeners.
    */
   emitOrderStatus(
     orderId: string,
@@ -283,6 +300,9 @@ export class RealtimeGateway
     }
   }
 
+  /**
+   * Broadcasts a hardware-job status update to realtime listeners.
+   */
   emitHardwareStatus(
     payload: unknown,
   ) {

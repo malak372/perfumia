@@ -19,6 +19,11 @@ const LOCK_MINUTES = [
   60,
 ];
 
+/**
+ * Subset of user fields required by the progressive login-lock service.
+ *
+ * @author Malak
+ */
 type LockableUser = {
   id: string;
   failedLoginAttempts: number;
@@ -26,12 +31,25 @@ type LockableUser = {
   lockedUntil: unknown | null;
 };
 
+/**
+ * Manages progressive login lockouts for repeated failed authentication attempts.
+ *
+ * Responsibilities:
+ * - Reject login attempts while an account is locked.
+ * - Record failed attempts and increase the lock duration progressively.
+ * - Reset lock state after successful authentication.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class AuthLockService {
   constructor(
     private readonly prisma: PrismaService,
   ) {}
 
+  /**
+   * Rejects authentication when the account is still inside an active lock window.
+   */
   assertNotLocked(
     user: LockableUser,
   ) {
@@ -64,6 +82,9 @@ export class AuthLockService {
     );
   }
 
+  /**
+   * Records a failed login attempt and applies the next progressive lock when the threshold is reached.
+   */
   async recordFailure(
     user: LockableUser,
   ) {
@@ -155,6 +176,9 @@ export class AuthLockService {
     };
   }
 
+  /**
+   * Clears failed-attempt and lock state after successful authentication.
+   */
   async reset(
     userId: string,
   ) {

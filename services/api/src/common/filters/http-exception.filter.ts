@@ -11,10 +11,18 @@ import type {
   Response,
 } from 'express';
 
+/**
+ * Normalizes NestJS HTTP exceptions into a consistent API error response format.
+ *
+ * @author Malak
+ */
 @Catch()
 export class HttpExceptionFilter
   implements ExceptionFilter
 {
+  /**
+   * Handles catch for the http exception workflow.
+   */
   catch(
     exception: unknown,
     host: ArgumentsHost,

@@ -36,6 +36,10 @@
       "model": "InventoryMovement",
       "namespace": "public"
     },
+    "invoice": {
+      "model": "Invoice",
+      "namespace": "public"
+    },
     "notification": {
       "model": "Notification",
       "namespace": "public"
@@ -54,6 +58,10 @@
     },
     "perfume": {
       "model": "Perfume",
+      "namespace": "public"
+    },
+    "pushDevice": {
+      "model": "PushDevice",
       "namespace": "public"
     },
     "recommendationItem": {
@@ -112,6 +120,10 @@
               {
                 "name": "OPENAI",
                 "value": "OPENAI"
+              },
+              {
+                "name": "OPENROUTER",
+                "value": "OPENROUTER"
               },
               {
                 "name": "GOOGLE",
@@ -215,6 +227,23 @@
               {
                 "name": "ADJUSTMENT",
                 "value": "ADJUSTMENT"
+              }
+            ]
+          },
+          "InvoiceStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ISSUED",
+                "value": "ISSUED"
+              },
+              {
+                "name": "VOID",
+                "value": "VOID"
+              },
+              {
+                "name": "REFUNDED",
+                "value": "REFUNDED"
               }
             ]
           },
@@ -383,6 +412,23 @@
               {
                 "name": "PARTIALLY_REFUNDED",
                 "value": "PARTIALLY_REFUNDED"
+              }
+            ]
+          },
+          "PushPlatform": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ANDROID",
+                "value": "ANDROID"
+              },
+              {
+                "name": "IOS",
+                "value": "IOS"
+              },
+              {
+                "name": "WEB",
+                "value": "WEB"
               }
             ]
           },
@@ -1135,6 +1181,20 @@
                   "kind": "scalar"
                 }
               },
+              "guestTokenExpiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "guestTokenHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -1155,6 +1215,14 @@
                   "plane": "domain"
                 }
               },
+              "interests": {
+                "many": true,
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "longevity": {
                 "nullable": true,
                 "type": {
@@ -1171,6 +1239,13 @@
               "preferredNotes": {
                 "many": true,
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "recipientGender": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -1260,17 +1335,29 @@
                 "fragranceStyle": {
                   "column": "fragranceStyle"
                 },
+                "guestTokenExpiresAt": {
+                  "column": "guestTokenExpiresAt"
+                },
+                "guestTokenHash": {
+                  "column": "guestTokenHash"
+                },
                 "id": {
                   "column": "id"
                 },
                 "intensity": {
                   "column": "intensity"
                 },
+                "interests": {
+                  "column": "interests"
+                },
                 "longevity": {
                   "column": "longevity"
                 },
                 "preferredNotes": {
                   "column": "preferredNotes"
+                },
+                "recipientGender": {
+                  "column": "recipientGender"
                 },
                 "recipientName": {
                   "column": "recipientName"
@@ -1708,12 +1795,223 @@
               "table": "inventoryMovement"
             }
           },
+          "Invoice": {
+            "fields": {
+              "contactEmail": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "currency": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "invoiceNumber": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "issuedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "orderId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "paymentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "InvoiceStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "subtotal": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "total": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "order": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
+              "payment": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "paymentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Payment",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "contactEmail": {
+                  "column": "contactEmail"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "currency": {
+                  "column": "currency"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "invoiceNumber": {
+                  "column": "invoiceNumber"
+                },
+                "issuedAt": {
+                  "column": "issuedAt"
+                },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "paymentId": {
+                  "column": "paymentId"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "subtotal": {
+                  "column": "subtotal"
+                },
+                "total": {
+                  "column": "total"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "invoice"
+            }
+          },
           "Notification": {
             "fields": {
               "createdAt": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "dedupeKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -1818,6 +2116,9 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "dedupeKey": {
+                  "column": "dedupeKey"
                 },
                 "id": {
                   "column": "id"
@@ -2003,6 +2304,22 @@
                 },
                 "to": {
                   "model": "InventoryMovement",
+                  "namespace": "public"
+                }
+              },
+              "invoice": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "Invoice",
                   "namespace": "public"
                 }
               },
@@ -2283,6 +2600,22 @@
                 },
                 "to": {
                   "model": "PaymentEvent",
+                  "namespace": "public"
+                }
+              },
+              "invoice": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paymentId"
+                  ]
+                },
+                "to": {
+                  "model": "Invoice",
                   "namespace": "public"
                 }
               },
@@ -2732,6 +3065,130 @@
               },
               "namespaceId": "public",
               "table": "perfume"
+            }
+          },
+          "PushDevice": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "firebaseAppId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "firebaseInstallationId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastSeenAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "platform": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PushPlatform",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "active": {
+                  "column": "active"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "firebaseAppId": {
+                  "column": "firebaseAppId"
+                },
+                "firebaseInstallationId": {
+                  "column": "firebaseInstallationId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "lastSeenAt": {
+                  "column": "lastSeenAt"
+                },
+                "platform": {
+                  "column": "platform"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "pushDevice"
             }
           },
           "RecommendationItem": {
@@ -3501,6 +3958,21 @@
                   "namespace": "public"
                 }
               },
+              "invoices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Invoice",
+                  "namespace": "public"
+                }
+              },
               "notifications": {
                 "cardinality": "1:N",
                 "on": {
@@ -3558,6 +4030,21 @@
                 },
                 "to": {
                   "model": "GiftPreference",
+                  "namespace": "public"
+                }
+              },
+              "pushDevices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "PushDevice",
                   "namespace": "public"
                 }
               },
@@ -3820,6 +4307,11 @@
               "namespaceId": "public",
               "tableName": "inventoryMovement"
             },
+            "invoice": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "invoice"
+            },
             "notification": {
               "kind": "rls",
               "namespaceId": "public",
@@ -3844,6 +4336,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "perfume"
+            },
+            "pushDevice": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "pushDevice"
             },
             "recommendationItem": {
               "kind": "rls",
@@ -3885,8 +4382,8 @@
             "aiModel": {
               "checks": [
                 {
-                  "expression": "\"provider\" IN ('OPENAI', 'GOOGLE', 'ANTHROPIC', 'OTHER')",
-                  "name": "aiModel_provider_check_3e7d71a2",
+                  "expression": "\"provider\" IN ('OPENAI', 'OPENROUTER', 'GOOGLE', 'ANTHROPIC', 'OTHER')",
+                  "name": "aiModel_provider_check_5ef1e2e1",
                   "prefix": "aiModel_provider_check"
                 },
                 {
@@ -4243,6 +4740,33 @@
               "indexes": [
                 {
                   "columns": [
+                    "email",
+                    "createdAt"
+                  ],
+                  "name": "contactMessage_email_createdAt_idx_6e3c0d8a",
+                  "prefix": "contactMessage_email_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "contactMessage_status_createdAt_idx_58610442",
+                  "prefix": "contactMessage_status_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "contactMessage_userId_createdAt_idx_f726f04a",
+                  "prefix": "contactMessage_userId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "userId"
                   ],
                   "name": "contactMessage_userId_idx_a489d58a",
@@ -4377,6 +4901,11 @@
                   "prefix": "giftPreference_intensity_check"
                 },
                 {
+                  "expression": "array_position(\"interests\", NULL) IS NULL",
+                  "name": "giftPreference_interests_elem_not_null_4b23e016",
+                  "prefix": "giftPreference_interests_elem_not_null"
+                },
+                {
                   "expression": "\"longevity\" IN ('SHORT', 'MODERATE', 'LONG')",
                   "name": "giftPreference_longevity_check_d7b30714",
                   "prefix": "giftPreference_longevity_check"
@@ -4427,6 +4956,16 @@
                   "nativeType": "text",
                   "nullable": true
                 },
+                "guestTokenExpiresAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "guestTokenHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "nativeType": "uuid",
@@ -4442,6 +4981,16 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "interests": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": true,
+                  "nativeType": "text",
+                  "nullable": false
                 },
                 "longevity": {
                   "codecId": "pg/text@1",
@@ -4459,6 +5008,11 @@
                   "many": true,
                   "nativeType": "text",
                   "nullable": false
+                },
+                "recipientGender": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "recipientName": {
                   "codecId": "pg/text@1",
@@ -4493,6 +5047,23 @@
               "indexes": [
                 {
                   "columns": [
+                    "guestTokenExpiresAt"
+                  ],
+                  "name": "giftPreference_guestTokenExpiresAt_idx_94cbf748",
+                  "prefix": "giftPreference_guestTokenExpiresAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "giftPreference_userId_createdAt_idx_f726f04a",
+                  "prefix": "giftPreference_userId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "userId"
                   ],
                   "name": "giftPreference_userId_idx_a489d58a",
@@ -4505,7 +5076,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "guestTokenHash"
+                  ]
+                }
+              ]
             },
             "hardwareJob": {
               "checks": [
@@ -4628,6 +5205,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "hardwareJob_status_createdAt_idx_58610442",
+                  "prefix": "hardwareJob_status_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "targetBinId"
                   ],
                   "name": "hardwareJob_targetBinId_idx_da923bc3",
@@ -4718,6 +5304,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "jobId",
+                    "createdAt"
+                  ],
+                  "name": "hardwareJobEvent_jobId_createdAt_idx_a27795fd",
+                  "prefix": "hardwareJobEvent_jobId_createdAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "jobId"
@@ -4861,6 +5456,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "binId",
+                    "createdAt"
+                  ],
+                  "name": "inventoryMovement_binId_createdAt_idx_78a9751b",
+                  "prefix": "inventoryMovement_binId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "binId"
                   ],
                   "name": "inventoryMovement_binId_idx_d5767bfc",
@@ -4869,10 +5473,28 @@
                 },
                 {
                   "columns": [
+                    "orderId",
+                    "createdAt"
+                  ],
+                  "name": "inventoryMovement_orderId_createdAt_idx_cf5e070a",
+                  "prefix": "inventoryMovement_orderId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "orderId"
                   ],
                   "name": "inventoryMovement_orderId_idx_d284871b",
                   "prefix": "inventoryMovement_orderId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "perfumeId",
+                    "createdAt"
+                  ],
+                  "name": "inventoryMovement_perfumeId_createdAt_idx_0f22206e",
+                  "prefix": "inventoryMovement_perfumeId_createdAt_idx",
                   "unique": false
                 },
                 {
@@ -4891,6 +5513,223 @@
               },
               "uniques": []
             },
+            "invoice": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('ISSUED', 'VOID', 'REFUNDED')",
+                  "name": "invoice_status_check_9d679a6b",
+                  "prefix": "invoice_status_check"
+                }
+              ],
+              "columns": {
+                "contactEmail": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "currency": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "USD"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "invoiceNumber": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "issuedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "orderId": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "paymentId": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ISSUED"
+                  },
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "InvoiceStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "subtotal": {
+                  "codecId": "pg/numeric@1",
+                  "nativeType": "numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "total": {
+                  "codecId": "pg/numeric@1",
+                  "nativeType": "numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "invoice"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "invoice"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "order"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "paymentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "invoice"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "payment"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "contactEmail",
+                    "userId"
+                  ],
+                  "name": "invoice_contactEmail_userId_idx_74f32b0f",
+                  "prefix": "invoice_contactEmail_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "issuedAt"
+                  ],
+                  "name": "invoice_status_issuedAt_idx_2c18c704",
+                  "prefix": "invoice_status_issuedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "invoice_userId_idx_a489d58a",
+                  "prefix": "invoice_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "issuedAt"
+                  ],
+                  "name": "invoice_userId_issuedAt_idx_82dc34b9",
+                  "prefix": "invoice_userId_issuedAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "invoiceNumber"
+                  ]
+                },
+                {
+                  "columns": [
+                    "orderId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "paymentId"
+                  ]
+                }
+              ]
+            },
             "notification": {
               "checks": [
                 {
@@ -4908,6 +5747,11 @@
                   },
                   "nativeType": "timestamptz",
                   "nullable": false
+                },
+                "dedupeKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -5012,6 +5856,16 @@
                   "name": "notification_userId_idx_a489d58a",
                   "prefix": "notification_userId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "read",
+                    "createdAt"
+                  ],
+                  "name": "notification_userId_read_createdAt_idx_9a090bd2",
+                  "prefix": "notification_userId_read_createdAt_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -5019,7 +5873,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "dedupeKey"
+                  ]
+                }
+              ]
             },
             "order": {
               "checks": [
@@ -5179,10 +6039,37 @@
               "indexes": [
                 {
                   "columns": [
+                    "contactEmail",
+                    "userId"
+                  ],
+                  "name": "order_contactEmail_userId_idx_74f32b0f",
+                  "prefix": "order_contactEmail_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "selectedPerfumeId"
                   ],
                   "name": "order_selectedPerfumeId_idx_aa807870",
                   "prefix": "order_selectedPerfumeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "order_status_createdAt_idx_58610442",
+                  "prefix": "order_status_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "order_userId_createdAt_idx_f726f04a",
+                  "prefix": "order_userId_createdAt_idx",
                   "unique": false
                 },
                 {
@@ -5377,10 +6264,37 @@
               "indexes": [
                 {
                   "columns": [
+                    "orderId",
+                    "createdAt"
+                  ],
+                  "name": "payment_orderId_createdAt_idx_cf5e070a",
+                  "prefix": "payment_orderId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "orderId"
                   ],
                   "name": "payment_orderId_idx_d284871b",
                   "prefix": "payment_orderId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "payment_status_createdAt_idx_58610442",
+                  "prefix": "payment_status_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "payment_userId_createdAt_idx_f726f04a",
+                  "prefix": "payment_userId_createdAt_idx",
                   "unique": false
                 },
                 {
@@ -5481,6 +6395,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "paymentId",
+                    "createdAt"
+                  ],
+                  "name": "paymentEvent_paymentId_createdAt_idx_e1836a1e",
+                  "prefix": "paymentEvent_paymentId_createdAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "paymentId"
@@ -5640,6 +6563,135 @@
                 {
                   "columns": [
                     "sku"
+                  ]
+                }
+              ]
+            },
+            "pushDevice": {
+              "checks": [
+                {
+                  "expression": "\"platform\" IN ('ANDROID', 'IOS', 'WEB')",
+                  "name": "pushDevice_platform_check_cc5a4313",
+                  "prefix": "pushDevice_platform_check"
+                }
+              ],
+              "columns": {
+                "active": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "firebaseAppId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "firebaseInstallationId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "lastSeenAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true
+                },
+                "platform": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PushPlatform",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pushDevice"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "platform",
+                    "active"
+                  ],
+                  "name": "pushDevice_platform_active_idx_4a4afbca",
+                  "prefix": "pushDevice_platform_active_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "active"
+                  ],
+                  "name": "pushDevice_userId_active_idx_749baf02",
+                  "prefix": "pushDevice_userId_active_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "pushDevice_userId_idx_a489d58a",
+                  "prefix": "pushDevice_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "firebaseInstallationId"
                   ]
                 }
               ]
@@ -5848,6 +6900,15 @@
                 },
                 {
                   "columns": [
+                    "preferenceId",
+                    "createdAt"
+                  ],
+                  "name": "recommendationRun_preferenceId_createdAt_idx_1c36f6be",
+                  "prefix": "recommendationRun_preferenceId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "preferenceId"
                   ],
                   "name": "recommendationRun_preferenceId_idx_0332be8c",
@@ -6044,6 +7105,24 @@
                 },
                 {
                   "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "supportTicket_status_createdAt_idx_58610442",
+                  "prefix": "supportTicket_status_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "supportTicket_userId_createdAt_idx_f726f04a",
+                  "prefix": "supportTicket_userId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "userId"
                   ],
                   "name": "supportTicket_userId_idx_a489d58a",
@@ -6144,6 +7223,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "ticketId",
+                    "createdAt"
+                  ],
+                  "name": "supportTicketAttachment_ticketId_createdAt_idx_bc482a25",
+                  "prefix": "supportTicketAttachment_ticketId_createdAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "ticketId"
@@ -6451,6 +7539,7 @@
               "kind": "valueSet",
               "values": [
                 "OPENAI",
+                "OPENROUTER",
                 "GOOGLE",
                 "ANTHROPIC",
                 "OTHER"
@@ -6488,6 +7577,14 @@
                 "RELEASE",
                 "PICK",
                 "ADJUSTMENT"
+              ]
+            },
+            "InvoiceStatus": {
+              "kind": "valueSet",
+              "values": [
+                "ISSUED",
+                "VOID",
+                "REFUNDED"
               ]
             },
             "LongevityPreference": {
@@ -6562,6 +7659,14 @@
                 "PARTIALLY_REFUNDED"
               ]
             },
+            "PushPlatform": {
+              "kind": "valueSet",
+              "values": [
+                "ANDROID",
+                "IOS",
+                "WEB"
+              ]
+            },
             "Role": {
               "kind": "valueSet",
               "values": [
@@ -6611,10 +7716,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2c89ef2d4176b67477b2c363d6a182f4fc833dc888f5854b726270862788457a"
+    "storageHash": "87172b23589f97129b1cf3828ae6a38ee86b7c1457fcc4084ddaca1c7f637a37"
   },
   "execution": {
-    "executionHash": "b6bb7f543067b227236f918ad87e2c87e6a42ad71ecf219b8ccb6a8cf2a07fc4",
+    "executionHash": "7d198f846aa690cfbbc82ee5157cb676063dc8e6adf40dc2b4c9fe2eab919e79",
     "mutations": {
       "defaults": [
         {
@@ -6799,6 +7904,32 @@
           "ref": {
             "column": "id",
             "namespace": "public",
+            "table": "invoice"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "updatedAt",
+            "namespace": "public",
+            "table": "invoice"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
             "table": "notification"
           }
         },
@@ -6900,6 +8031,32 @@
             "column": "updatedAt",
             "namespace": "public",
             "table": "perfume"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "pushDevice"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "updatedAt",
+            "namespace": "public",
+            "table": "pushDevice"
           }
         },
         {

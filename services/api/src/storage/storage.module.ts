@@ -5,6 +5,11 @@ import {
 
 import { StorageService } from './storage.service.js';
 
+/**
+ * Registers the shared Supabase storage service.
+ *
+ * @author Malak
+ */
 @Global()
 @Module({
   providers: [

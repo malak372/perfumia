@@ -21,3 +21,5 @@
 # Local debug files
 migrate-debug.txt
 **/migrate-debug.txt
+
+secrets
