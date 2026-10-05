@@ -41,6 +41,9 @@ dependencies:
   flutter_riverpod: ^3.4.3
   record: ^7.1.1
   just_audio: ^0.10.6
+  firebase_core: ^4.15.0
+  firebase_messaging: ^16.7.0
+  firebase_app_installations: ^0.4.4
 
 dev_dependencies:
   flutter_test:

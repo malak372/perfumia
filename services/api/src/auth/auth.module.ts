@@ -8,6 +8,11 @@ import { AuthService } from './auth.service.js';
 import { AuthLockService } from './auth-lock.service.js';
 import { GuestClaimService } from './guest-claim.service.js';
 
+/**
+ * Registers NestJS dependencies for the auth feature.
+ *
+ * @author Malak
+ */
 @Module({
   controllers: [
     AuthController,

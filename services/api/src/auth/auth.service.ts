@@ -6,6 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
+import { ConfigService } from '@nestjs/config';
+
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 
@@ -17,7 +19,15 @@ import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 
+/**
+ * Implements authentication, email verification, session management, and password lifecycle logic using Supabase Auth and the application database.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class AuthService {
   constructor(
@@ -28,8 +38,13 @@ export class AuthService {
     private readonly authLock: AuthLockService,
 
     private readonly guestClaim: GuestClaimService,
+
+    private readonly config: ConfigService,
   ) {}
 
+  /**
+   * Creates a Supabase Auth account and matching PERFUMIA user profile.
+   */
   async register(
     dto: RegisterDto,
   ) {
@@ -222,6 +237,9 @@ export class AuthService {
     };
   }
 
+  /**
+   * Verifies the signup code, confirms the local profile, and claims eligible guest data.
+   */
   async verifyEmail(
     dto: VerifyEmailDto,
   ) {
@@ -335,6 +353,9 @@ export class AuthService {
     };
   }
 
+  /**
+   * Requests a replacement signup verification code from Supabase.
+   */
   async resendVerification(
     dto: ResendVerificationDto,
   ) {
@@ -394,6 +415,9 @@ export class AuthService {
     };
   }
 
+  /**
+   * Authenticates credentials while enforcing verification and progressive lock rules.
+   */
   async login(
     dto: LoginDto,
   ) {
@@ -566,6 +590,9 @@ export class AuthService {
     };
   }
 
+  /**
+   * Refreshes a Supabase session from the supplied refresh token.
+   */
   async refresh(
     dto: RefreshTokenDto,
   ) {
@@ -604,4 +631,244 @@ export class AuthService {
           .expires_at,
     };
   }
+
+  /**
+   * Requests a Supabase password-recovery email without disclosing account existence.
+   */
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+  ) {
+    const email =
+      dto.email
+        .trim()
+        .toLowerCase();
+
+    const client =
+      this.supabase.createPublicClient();
+
+    const redirectTo =
+      this.config.get<string>(
+        'PASSWORD_RESET_REDIRECT_URL',
+      );
+
+    const { error } =
+      await client.auth.resetPasswordForEmail(
+        email,
+        redirectTo
+          ? { redirectTo }
+          : {},
+      );
+
+    if (error) {
+      throw new BadRequestException(
+        'Unable to process password reset request',
+      );
+    }
+
+    return {
+      success: true,
+      message:
+        'If an account exists for this email, password reset instructions have been sent.',
+    };
+  }
+
+  /**
+   * Validates a recovery token and updates the account password.
+   */
+  async resetPassword(
+    dto: ResetPasswordDto,
+  ) {
+    const authUser =
+      await this.supabase.verifyAccessToken(
+        dto.accessToken,
+      );
+
+    if (!this.isRecoveryToken(dto.accessToken)) {
+      throw new UnauthorizedException(
+        'Invalid or expired recovery session',
+      );
+    }
+
+    const profile =
+      await this.prisma.db.orm.public.User.first({
+        id: authUser.id,
+      });
+
+    if (!profile || profile.deletedAt) {
+      throw new UnauthorizedException(
+        'Invalid or expired recovery session',
+      );
+    }
+
+    const { error } =
+      await this.supabase.adminClient.auth.admin
+        .updateUserById(
+          authUser.id,
+          {
+            password: dto.newPassword,
+          },
+        );
+
+    if (error) {
+      throw new BadRequestException(
+        error.message,
+      );
+    }
+
+    await this.authLock.reset(profile.id);
+
+    /*
+     * Revoke refresh tokens after a recovery reset.
+     * Existing access tokens naturally expire according
+     * to the Supabase JWT expiry configuration.
+     */
+    await this.supabase.adminClient.auth.admin
+      .signOut(
+        dto.accessToken,
+        'global',
+      );
+
+    return {
+      success: true,
+      message:
+        'Password reset successfully. Please sign in again.',
+    };
+  }
+
+  /**
+   * Verifies the current password before updating the authenticated account password.
+   */
+  async changePassword(
+    user: {
+      id: string;
+      email: string;
+      deletedAt?: unknown;
+    },
+    accessToken: string,
+    dto: ChangePasswordDto,
+  ) {
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        'New password must be different from the current password',
+      );
+    }
+
+    const client =
+      this.supabase.createPublicClient();
+
+    const { error: verifyError } =
+      await client.auth.signInWithPassword({
+        email:
+          user.email
+            .trim()
+            .toLowerCase(),
+        password:
+          dto.currentPassword,
+      });
+
+    if (verifyError) {
+      throw new UnauthorizedException(
+        'Current password is incorrect',
+      );
+    }
+
+    const { error } =
+      await this.supabase.adminClient.auth.admin
+        .updateUserById(
+          user.id,
+          {
+            password: dto.newPassword,
+          },
+        );
+
+    if (error) {
+      throw new BadRequestException(
+        error.message,
+      );
+    }
+
+    if (accessToken) {
+      await this.supabase.adminClient.auth.admin
+        .signOut(
+          accessToken,
+          'others',
+        );
+    }
+
+    await this.authLock.reset(user.id);
+
+    return {
+      success: true,
+      message:
+        'Password changed successfully.',
+    };
+  }
+
+  /**
+   * Revokes the supplied authenticated session.
+   */
+  async logout(
+    accessToken: string,
+  ) {
+    if (!accessToken) {
+      throw new UnauthorizedException(
+        'Access token is required',
+      );
+    }
+
+    const { error } =
+      await this.supabase.adminClient.auth.admin
+        .signOut(
+          accessToken,
+          'local',
+        );
+
+    if (error) {
+      throw new UnauthorizedException(
+        'Unable to log out this session',
+      );
+    }
+
+    return {
+      success: true,
+      message:
+        'Logged out successfully.',
+    };
+  }
+
+
+  /**
+   * Checks whether an access token represents a password-recovery session.
+   */
+  private isRecoveryToken(
+    token: string,
+  ) {
+    try {
+      const payloadPart =
+        token.split('.')[1];
+
+      if (!payloadPart) {
+        return false;
+      }
+
+      const payload = JSON.parse(
+        Buffer.from(
+          payloadPart,
+          'base64url',
+        ).toString('utf8'),
+      ) as {
+        amr?: Array<{
+          method?: string;
+        }>;
+      };
+
+      return (payload.amr ?? []).some(
+        (method) =>
+          method.method === 'recovery',
+      );
+    } catch {
+      return false;
+    }
+  }
+
 }

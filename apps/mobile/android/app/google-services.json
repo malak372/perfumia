@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "336406888795",
+    "project_id": "perfumia-336c3",
+    "storage_bucket": "perfumia-336c3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:336406888795:android:1b2e378ce82f6149a11a7e",
+        "android_client_info": {
+          "package_name": "com.example.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2RxRc83SiX1tkAobcCz4hA0xODwbRFUM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
