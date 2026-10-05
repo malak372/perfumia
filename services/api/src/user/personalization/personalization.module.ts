@@ -2,6 +2,7 @@ import {
   Module,
 } from '@nestjs/common';
 
+import { GuestAccessModule } from '../guest/guest-access.module.js';
 import { PersonalizationController } from './personalization.controller.js';
 import { PersonalizationService } from './personalization.service.js';
 
@@ -11,6 +12,9 @@ import { PersonalizationService } from './personalization.service.js';
  * @author Malak
  */
 @Module({
+  imports: [
+    GuestAccessModule,
+  ],
   controllers: [
     PersonalizationController,
   ],

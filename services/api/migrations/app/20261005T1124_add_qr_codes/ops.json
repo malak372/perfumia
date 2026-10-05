@@ -1,0 +1,206 @@
+[
+  {
+    "id": "table.qrCode",
+    "label": "Create table \"qrCode\"",
+    "summary": "Creates table \"qrCode\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "qrCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"qrCode\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"qrCode\"",
+        "sql": "CREATE TABLE \"public\".\"qrCode\" (\n  \"id\" uuid NOT NULL,\n  \"token\" uuid NOT NULL,\n  \"giftId\" uuid,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"assignedAt\" timestamptz,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"qrCode\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.qrCode.qrCode_token_key",
+    "label": "Add unique constraint on \"qrCode\" (token)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "qrCode_token_key",
+        "table": "qrCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"qrCode_token_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_token_key",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"qrCode_token_key\"",
+        "sql": "ALTER TABLE \"public\".\"qrCode\" ADD CONSTRAINT \"qrCode_token_key\" UNIQUE (\"token\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"qrCode_token_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_token_key",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.qrCode.qrCode_giftId_key",
+    "label": "Add unique constraint on \"qrCode\" (giftId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "qrCode_giftId_key",
+        "table": "qrCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"qrCode_giftId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_giftId_key",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"qrCode_giftId_key\"",
+        "sql": "ALTER TABLE \"public\".\"qrCode\" ADD CONSTRAINT \"qrCode_giftId_key\" UNIQUE (\"giftId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"qrCode_giftId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_giftId_key",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.qrCode.qrCode_assignedAt_idx",
+    "label": "Create index \"qrCode_assignedAt_idx\" on \"qrCode\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "qrCode_assignedAt_idx",
+        "table": "qrCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"qrCode_assignedAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"qrCode_assignedAt_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"qrCode_assignedAt_idx\"",
+        "sql": "CREATE INDEX \"qrCode_assignedAt_idx\" ON \"public\".\"qrCode\" (\"assignedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"qrCode_assignedAt_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"qrCode_assignedAt_idx\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.qrCode.qrCode_giftId_fkey",
+    "label": "Add foreign key \"qrCode_giftId_fkey\" on \"qrCode\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "qrCode_giftId_fkey",
+        "table": "qrCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"qrCode_giftId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_giftId_fkey",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"qrCode_giftId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"qrCode\"\nADD CONSTRAINT \"qrCode_giftId_fkey\"\nFOREIGN KEY (\"giftId\")\nREFERENCES \"public\".\"giftMessage\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"qrCode_giftId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "qrCode_giftId_fkey",
+          "public",
+          "\"public\".\"qrCode\""
+        ]
+      }
+    ]
+  }
+]

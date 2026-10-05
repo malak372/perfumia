@@ -15,6 +15,7 @@ import {
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { ReportHardwareErrorDto } from './dto/report-hardware-error.dto.js';
+import { ScanBoxQrDto } from './dto/scan-box-qr.dto.js';
 import { UpdateHardwareStatusDto } from './dto/update-hardware-status.dto.js';
 import { HardwareKeyGuard } from './hardware-key.guard.js';
 import { HardwareService } from './hardware.service.js';
@@ -24,8 +25,9 @@ import { HardwareService } from './hardware.service.js';
  *
  * Responsibilities:
  * - Claim the next queued hardware job.
- * - Return execution payloads.
+ * - Return the predefined rack location for perfume retrieval.
  * - Report hardware state transitions.
+ * - Associate the pre-printed box QR after camera scanning.
  * - Record hardware errors and retries.
  *
  * Base route:
@@ -77,7 +79,7 @@ export class HardwareController {
   }
 
   /**
-   * Applies a validated hardware-job state transition.
+   * Applies a validated normal hardware-job state transition.
    *
    * PATCH /system/hardware/jobs/:id/status
    */
@@ -89,6 +91,26 @@ export class HardwareController {
     dto: UpdateHardwareStatusDto,
   ) {
     return this.service.updateStatus(
+      id,
+      dto,
+    );
+  }
+
+  /**
+   * Associates the QR code already printed on the current gift box with the
+   * order's digital text/voice message. A successful association moves the
+   * hardware job from QR_SCANNING to WAXING.
+   *
+   * POST /system/hardware/jobs/:id/box-qr
+   */
+  @Post('jobs/:id/box-qr')
+  associateBoxQr(
+    @Param('id')
+    id: string,
+    @Body()
+    dto: ScanBoxQrDto,
+  ) {
+    return this.service.associateBoxQr(
       id,
       dto,
     );

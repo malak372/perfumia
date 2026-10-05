@@ -11,13 +11,6 @@ enum Role {
   ADMIN = "ADMIN"
 }
 
-enum MarkerType {
-  @@type("pg/text@1")
-
-  ARUCO = "ARUCO"
-  QR    = "QR"
-}
-
 enum MessageType {
   @@type("pg/text@1")
 
@@ -50,16 +43,16 @@ enum OrderStatus {
 enum HardwareJobStatus {
   @@type("pg/text@1")
 
-  WAITING   = "WAITING"
-  VERIFYING = "VERIFYING"
-  PICKING   = "PICKING"
-  PLACING   = "PLACING"
-  CLOSING   = "CLOSING"
-  PRINTING  = "PRINTING"
-  WAXING    = "WAXING"
-  DONE      = "DONE"
-  ERROR     = "ERROR"
-  CANCELLED = "CANCELLED"
+  WAITING     = "WAITING"
+  PICKING     = "PICKING"
+  PLACING     = "PLACING"
+  CLOSING     = "CLOSING"
+  CONVEYING   = "CONVEYING"
+  QR_SCANNING = "QR_SCANNING"
+  WAXING      = "WAXING"
+  DONE        = "DONE"
+  ERROR       = "ERROR"
+  CANCELLED   = "CANCELLED"
 }
 
 enum InventoryMovementType {
@@ -378,21 +371,9 @@ model Bin {
   row    Int
   column Int
 
-  // QR or ArUco assigned by Admin.
-  markerType MarkerType @default(ARUCO)
-
-  // Examples:
-  // "1"
-  // "B1"
-  // "ARUCO-01"
-  markerValue String @unique
-
-  // File path inside public Supabase bucket:
-  // bin-markers
-  //
-  // Example:
-  // B1/marker.png
-  markerImagePath String?
+  // Physical storage location is predefined by row and column.
+  // The gantry uses these coordinates directly; no bin QR/ArUco
+  // verification is required in the updated prototype.
 
   capacity Int?
 
@@ -446,7 +427,7 @@ model GiftPreference {
   guestTokenExpiresAt DateTime?
 
   // Recipient does NOT need a PERFUMIA account.
-  // This is the name printed on the gift.
+  // Used by the recommendation flow and the personalized digital gift page.
   recipientName String
 
   // Optional AI recommendation signals.
@@ -658,8 +639,31 @@ model Order {
 
 
 // ======================================================
-// GIFT MESSAGE + QR
+// GIFT MESSAGE + PRE-GENERATED BOX QR
 // ======================================================
+
+model QrCode {
+  id Uuid @id @default(uuid())
+
+  // Token generated before printing the physical box.
+  // The admin-side QR generator creates this record.
+  token Uuid @unique
+
+  // NULL while the printed box is still unused.
+  giftId Uuid? @unique
+
+  gift GiftMessage? @relation(
+    fields: [giftId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  createdAt temporal.createdAt()
+  assignedAt DateTime?
+
+  @@index([assignedAt])
+  @@rls
+}
 
 model GiftMessage {
   id Uuid @id @default(uuid())
@@ -687,11 +691,19 @@ model GiftMessage {
   // Backend generates a temporary Signed URL when needed.
   audioStoragePath String?
 
-  // Public random token embedded in gift QR.
-  // Never expose Order ID directly.
-  qrToken Uuid @unique @default(uuid())
+  // Token read from the QR code that is already printed on the physical box.
+  // It remains NULL until the QR-scanning camera reads the box and the
+  // backend associates that box with this gift message.
+  qrToken Uuid? @unique
 
+  // Public gift URL derived from qrToken after the physical QR is scanned.
   qrUrl String?
+
+  // Timestamp at which the scanned pre-printed box QR was associated.
+  qrAssociatedAt DateTime?
+
+  // Physical pre-generated QR assigned to this gift after the webcam scan.
+  boxQr QrCode?
 
   createdAt temporal.createdAt()
   updatedAt temporal.updatedAt()
@@ -967,12 +979,12 @@ model HardwareJobEvent {
   message String?
 
   // Examples:
-  // detected ArUco / QR
-  // expected marker
-  // camera coordinates
+  // gantry target coordinates
   // gripper position
+  // conveyor state
+  // scanned pre-printed box QR
+  // QR association result
   // ESP32 response
-  // verification result
   // sensor state
   details Jsonb?
 

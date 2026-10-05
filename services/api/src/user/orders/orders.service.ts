@@ -232,10 +232,18 @@ export class OrdersService {
             giftMessage.type,
           messageText:
             giftMessage.messageText,
-          qrToken:
-            giftMessage.qrToken,
+          voiceReady:
+            Boolean(
+              giftMessage.audioStoragePath,
+            ),
+          qrAssociated:
+            Boolean(
+              giftMessage.qrToken,
+            ),
           qrUrl:
             giftMessage.qrUrl,
+          qrAssociatedAt:
+            giftMessage.qrAssociatedAt,
         },
       };
     });
@@ -402,6 +410,29 @@ export class OrdersService {
             status: 'CANCELLED',
           });
 
+        const hardwareJob =
+          await tx.orm.public.HardwareJob.first({
+            orderId,
+            status: 'WAITING',
+          });
+
+        if (hardwareJob) {
+          await tx.orm.public.HardwareJob
+            .where({
+              id: hardwareJob.id,
+              status: 'WAITING',
+            })
+            .update({
+              status: 'CANCELLED',
+            });
+
+          await tx.orm.public.HardwareJobEvent.create({
+            jobId: hardwareJob.id,
+            status: 'CANCELLED',
+            message: 'Hardware job cancelled with the order.',
+          });
+        }
+
         const notification =
           await this.notifications.createInTransaction(
             tx,
@@ -469,10 +500,18 @@ export class OrdersService {
               order.giftMessage.type,
             messageText:
               order.giftMessage.messageText,
-            qrToken:
-              order.giftMessage.qrToken,
+            voiceReady:
+              Boolean(
+                order.giftMessage.audioStoragePath,
+              ),
+            qrAssociated:
+              Boolean(
+                order.giftMessage.qrToken,
+              ),
             qrUrl:
               order.giftMessage.qrUrl,
+            qrAssociatedAt:
+              order.giftMessage.qrAssociatedAt,
           }
         : null,
       ...(publicTracking

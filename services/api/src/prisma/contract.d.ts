@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'87172b23589f97129b1cf3828ae6a38ee86b7c1457fcc4084ddaca1c7f637a37'>;
+  StorageHashBase<'c6904c307a59cb4eaae3d531a7386feba0e3ae2a6ed02f484923e8423a7f3916'>;
 export type ExecutionHash =
-  ExecutionHashBase<'7d198f846aa690cfbbc82ee5157cb676063dc8e6adf40dc2b4c9fe2eab919e79'>;
+  ExecutionHashBase<'2137b12867ee3f709c58290387738832378b47ba65e4700d426c8691a59cd9f2'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -259,9 +259,6 @@ export type FieldOutputTypes = {
       readonly code: CodecTypes['pg/text@1']['output'];
       readonly row: CodecTypes['pg/int4@1']['output'];
       readonly column: CodecTypes['pg/int4@1']['output'];
-      readonly markerType: 'ARUCO' | 'QR';
-      readonly markerValue: CodecTypes['pg/text@1']['output'];
-      readonly markerImagePath: CodecTypes['pg/text@1']['output'] | null;
       readonly capacity: CodecTypes['pg/int4@1']['output'] | null;
       readonly quantity: CodecTypes['pg/int4@1']['output'];
       readonly reservedQuantity: CodecTypes['pg/int4@1']['output'];
@@ -288,8 +285,9 @@ export type FieldOutputTypes = {
       readonly type: 'NONE' | 'TEXT' | 'VOICE';
       readonly messageText: CodecTypes['pg/text@1']['output'] | null;
       readonly audioStoragePath: CodecTypes['pg/text@1']['output'] | null;
-      readonly qrToken: CodecTypes['pg/uuid@1']['output'];
+      readonly qrToken: CodecTypes['pg/uuid@1']['output'] | null;
       readonly qrUrl: CodecTypes['pg/text@1']['output'] | null;
+      readonly qrAssociatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
@@ -317,11 +315,11 @@ export type FieldOutputTypes = {
       readonly targetBinId: CodecTypes['pg/uuid@1']['output'];
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -339,11 +337,11 @@ export type FieldOutputTypes = {
       readonly jobId: CodecTypes['pg/uuid@1']['output'];
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -475,6 +473,13 @@ export type FieldOutputTypes = {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly QrCode: {
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly token: CodecTypes['pg/uuid@1']['output'];
+      readonly giftId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly assignedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    };
     readonly RecommendationItem: {
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly runId: CodecTypes['pg/uuid@1']['output'];
@@ -575,9 +580,6 @@ export type FieldInputTypes = {
       readonly code: CodecTypes['pg/text@1']['input'];
       readonly row: CodecTypes['pg/int4@1']['input'];
       readonly column: CodecTypes['pg/int4@1']['input'];
-      readonly markerType: 'ARUCO' | 'QR';
-      readonly markerValue: CodecTypes['pg/text@1']['input'];
-      readonly markerImagePath: CodecTypes['pg/text@1']['input'] | null;
       readonly capacity: CodecTypes['pg/int4@1']['input'] | null;
       readonly quantity: CodecTypes['pg/int4@1']['input'];
       readonly reservedQuantity: CodecTypes['pg/int4@1']['input'];
@@ -604,8 +606,9 @@ export type FieldInputTypes = {
       readonly type: 'NONE' | 'TEXT' | 'VOICE';
       readonly messageText: CodecTypes['pg/text@1']['input'] | null;
       readonly audioStoragePath: CodecTypes['pg/text@1']['input'] | null;
-      readonly qrToken: CodecTypes['pg/uuid@1']['input'];
+      readonly qrToken: CodecTypes['pg/uuid@1']['input'] | null;
       readonly qrUrl: CodecTypes['pg/text@1']['input'] | null;
+      readonly qrAssociatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
@@ -633,11 +636,11 @@ export type FieldInputTypes = {
       readonly targetBinId: CodecTypes['pg/uuid@1']['input'];
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -655,11 +658,11 @@ export type FieldInputTypes = {
       readonly jobId: CodecTypes['pg/uuid@1']['input'];
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -790,6 +793,13 @@ export type FieldInputTypes = {
       readonly lastSeenAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
+    readonly QrCode: {
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly token: CodecTypes['pg/uuid@1']['input'];
+      readonly giftId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly assignedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
     };
     readonly RecommendationItem: {
       readonly id: CodecTypes['pg/uuid@1']['input'];
@@ -892,9 +902,6 @@ export type StorageColumnTypes = {
       readonly column: CodecTypes['pg/int4@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly id: CodecTypes['pg/uuid@1']['output'];
-      readonly markerImagePath: CodecTypes['pg/text@1']['output'] | null;
-      readonly markerType: 'ARUCO' | 'QR';
-      readonly markerValue: CodecTypes['pg/text@1']['output'];
       readonly perfumeId: CodecTypes['pg/uuid@1']['output'] | null;
       readonly quantity: CodecTypes['pg/int4@1']['output'];
       readonly reservedQuantity: CodecTypes['pg/int4@1']['output'];
@@ -920,7 +927,8 @@ export type StorageColumnTypes = {
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly messageText: CodecTypes['pg/text@1']['output'] | null;
       readonly orderId: CodecTypes['pg/uuid@1']['output'];
-      readonly qrToken: CodecTypes['pg/uuid@1']['output'];
+      readonly qrAssociatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly qrToken: CodecTypes['pg/uuid@1']['output'] | null;
       readonly qrUrl: CodecTypes['pg/text@1']['output'] | null;
       readonly type: 'NONE' | 'TEXT' | 'VOICE';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -954,11 +962,11 @@ export type StorageColumnTypes = {
       readonly startedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -974,11 +982,11 @@ export type StorageColumnTypes = {
       readonly message: CodecTypes['pg/text@1']['output'] | null;
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -1107,6 +1115,13 @@ export type StorageColumnTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly userId: CodecTypes['pg/uuid@1']['output'];
     };
+    readonly qrCode: {
+      readonly assignedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly giftId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly token: CodecTypes['pg/uuid@1']['output'];
+    };
     readonly recommendationItem: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly id: CodecTypes['pg/uuid@1']['output'];
@@ -1208,9 +1223,6 @@ export type StorageColumnInputTypes = {
       readonly column: CodecTypes['pg/int4@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly id: CodecTypes['pg/uuid@1']['input'];
-      readonly markerImagePath: CodecTypes['pg/text@1']['input'] | null;
-      readonly markerType: 'ARUCO' | 'QR';
-      readonly markerValue: CodecTypes['pg/text@1']['input'];
       readonly perfumeId: CodecTypes['pg/uuid@1']['input'] | null;
       readonly quantity: CodecTypes['pg/int4@1']['input'];
       readonly reservedQuantity: CodecTypes['pg/int4@1']['input'];
@@ -1236,7 +1248,8 @@ export type StorageColumnInputTypes = {
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly messageText: CodecTypes['pg/text@1']['input'] | null;
       readonly orderId: CodecTypes['pg/uuid@1']['input'];
-      readonly qrToken: CodecTypes['pg/uuid@1']['input'];
+      readonly qrAssociatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly qrToken: CodecTypes['pg/uuid@1']['input'] | null;
       readonly qrUrl: CodecTypes['pg/text@1']['input'] | null;
       readonly type: 'NONE' | 'TEXT' | 'VOICE';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1270,11 +1283,11 @@ export type StorageColumnInputTypes = {
       readonly startedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -1290,11 +1303,11 @@ export type StorageColumnInputTypes = {
       readonly message: CodecTypes['pg/text@1']['input'] | null;
       readonly status:
         | 'WAITING'
-        | 'VERIFYING'
         | 'PICKING'
         | 'PLACING'
         | 'CLOSING'
-        | 'PRINTING'
+        | 'CONVEYING'
+        | 'QR_SCANNING'
         | 'WAXING'
         | 'DONE'
         | 'ERROR'
@@ -1422,6 +1435,13 @@ export type StorageColumnInputTypes = {
       readonly platform: 'ANDROID' | 'IOS' | 'WEB';
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly userId: CodecTypes['pg/uuid@1']['input'];
+    };
+    readonly qrCode: {
+      readonly assignedAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly giftId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly token: CodecTypes['pg/uuid@1']['input'];
     };
     readonly recommendationItem: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1593,9 +1613,6 @@ export namespace Models {
     code: CodecTypes['pg/text@1']['output'];
     row: CodecTypes['pg/int4@1']['output'];
     column: CodecTypes['pg/int4@1']['output'];
-    markerType: 'ARUCO' | 'QR';
-    markerValue: CodecTypes['pg/text@1']['output'];
-    markerImagePath: CodecTypes['pg/text@1']['output'] | null;
     capacity: CodecTypes['pg/int4@1']['output'] | null;
     quantity: CodecTypes['pg/int4@1']['output'];
     reservedQuantity: CodecTypes['pg/int4@1']['output'];
@@ -1698,18 +1715,29 @@ export namespace Models {
       | 'supportTickets'
       | 'user';
   };
+  export type public_QrCode = {
+    id: CodecTypes['pg/uuid@1']['output'];
+    token: CodecTypes['pg/uuid@1']['output'];
+    giftId: CodecTypes['pg/uuid@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    assignedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    gift: public_GiftMessage | null;
+    readonly [RelationKeys]?: 'gift';
+  };
   export type public_GiftMessage = {
     id: CodecTypes['pg/uuid@1']['output'];
     orderId: CodecTypes['pg/uuid@1']['output'];
     type: 'NONE' | 'TEXT' | 'VOICE';
     messageText: CodecTypes['pg/text@1']['output'] | null;
     audioStoragePath: CodecTypes['pg/text@1']['output'] | null;
-    qrToken: CodecTypes['pg/uuid@1']['output'];
+    qrToken: CodecTypes['pg/uuid@1']['output'] | null;
     qrUrl: CodecTypes['pg/text@1']['output'] | null;
+    qrAssociatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    boxQr: public_QrCode | null;
     order: public_Order;
-    readonly [RelationKeys]?: 'order';
+    readonly [RelationKeys]?: 'boxQr' | 'order';
   };
   export type public_Payment = {
     id: CodecTypes['pg/uuid@1']['output'];
@@ -1793,11 +1821,11 @@ export namespace Models {
     targetBinId: CodecTypes['pg/uuid@1']['output'];
     status:
       | 'WAITING'
-      | 'VERIFYING'
       | 'PICKING'
       | 'PLACING'
       | 'CLOSING'
-      | 'PRINTING'
+      | 'CONVEYING'
+      | 'QR_SCANNING'
       | 'WAXING'
       | 'DONE'
       | 'ERROR'
@@ -1819,11 +1847,11 @@ export namespace Models {
     jobId: CodecTypes['pg/uuid@1']['output'];
     status:
       | 'WAITING'
-      | 'VERIFYING'
       | 'PICKING'
       | 'PLACING'
       | 'CLOSING'
-      | 'PRINTING'
+      | 'CONVEYING'
+      | 'QR_SCANNING'
       | 'WAXING'
       | 'DONE'
       | 'ERROR'
@@ -1934,6 +1962,7 @@ export declare const models: {
     RecommendationRun: Models.public_RecommendationRun;
     RecommendationItem: Models.public_RecommendationItem;
     Order: Models.public_Order;
+    QrCode: Models.public_QrCode;
     GiftMessage: Models.public_GiftMessage;
     Payment: Models.public_Payment;
     Invoice: Models.public_Invoice;
@@ -2063,25 +2092,6 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
                 };
-                readonly markerType: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'ARUCO'>;
-                  };
-                };
-                readonly markerValue: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                };
-                readonly markerImagePath: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
                 readonly capacity: {
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
@@ -2125,7 +2135,6 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [
                 { readonly columns: readonly ['code'] },
-                { readonly columns: readonly ['markerValue'] },
                 { readonly columns: readonly ['row', 'column'] },
               ];
               indexes: readonly [
@@ -2291,11 +2300,16 @@ type ContractBase = Omit<
                 readonly qrToken: {
                   readonly nativeType: 'uuid';
                   readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                 };
                 readonly qrUrl: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly qrAssociatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
                   readonly nullable: true;
                 };
                 readonly createdAt: {
@@ -3591,6 +3605,63 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly qrCode: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                };
+                readonly token: {
+                  readonly nativeType: 'uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                };
+                readonly giftId: {
+                  readonly nativeType: 'uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly assignedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['token'] },
+                { readonly columns: readonly ['giftId'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'qrCode_assignedAt_idx_eb36d59d';
+                  readonly prefix: 'qrCode_assignedAt_idx';
+                  readonly columns: readonly ['assignedAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'qrCode';
+                    readonly columns: readonly ['giftId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'giftMessage';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly recommendationItem: {
               columns: {
                 readonly id: {
@@ -4233,11 +4304,11 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly [
                 'WAITING',
-                'VERIFYING',
                 'PICKING',
                 'PLACING',
                 'CLOSING',
-                'PRINTING',
+                'CONVEYING',
+                'QR_SCANNING',
                 'WAXING',
                 'DONE',
                 'ERROR',
@@ -4255,10 +4326,6 @@ type ContractBase = Omit<
             readonly LongevityPreference: {
               readonly kind: 'valueSet';
               readonly values: readonly ['SHORT', 'MODERATE', 'LONG'];
-            };
-            readonly MarkerType: {
-              readonly kind: 'valueSet';
-              readonly values: readonly ['ARUCO', 'QR'];
             };
             readonly MessageType: {
               readonly kind: 'valueSet';
@@ -4367,6 +4434,7 @@ type ContractBase = Omit<
       readonly model: 'RecommendationItem';
     };
     readonly order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
+    readonly qrCode: { readonly namespace: 'public' & NamespaceId; readonly model: 'QrCode' };
     readonly giftMessage: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'GiftMessage';
@@ -4512,18 +4580,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly markerType: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly markerValue: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly markerImagePath: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly capacity: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -4599,9 +4655,6 @@ type ContractBase = Omit<
                 readonly code: { readonly column: 'code' };
                 readonly row: { readonly column: 'row' };
                 readonly column: { readonly column: 'column' };
-                readonly markerType: { readonly column: 'markerType' };
-                readonly markerValue: { readonly column: 'markerValue' };
-                readonly markerImagePath: { readonly column: 'markerImagePath' };
                 readonly capacity: { readonly column: 'capacity' };
                 readonly quantity: { readonly column: 'quantity' };
                 readonly reservedQuantity: { readonly column: 'reservedQuantity' };
@@ -4719,12 +4772,19 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly qrToken: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly qrUrl: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly qrAssociatedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
               };
               readonly createdAt: {
                 readonly nullable: false;
@@ -4742,6 +4802,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly boxQr: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'QrCode';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['giftId'];
+                };
+              };
               readonly order: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -4766,6 +4838,7 @@ type ContractBase = Omit<
                 readonly audioStoragePath: { readonly column: 'audioStoragePath' };
                 readonly qrToken: { readonly column: 'qrToken' };
                 readonly qrUrl: { readonly column: 'qrUrl' };
+                readonly qrAssociatedAt: { readonly column: 'qrAssociatedAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
@@ -6028,6 +6101,61 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly QrCode: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly token: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly giftId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly assignedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly gift: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'GiftMessage';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['giftId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'qrCode';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly token: { readonly column: 'token' };
+                readonly giftId: { readonly column: 'giftId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly assignedAt: { readonly column: 'assignedAt' };
+              };
+            };
+          };
           readonly RecommendationItem: {
             readonly fields: {
               readonly id: {
@@ -6714,13 +6842,6 @@ type ContractBase = Omit<
               { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
             ];
           };
-          readonly MarkerType: {
-            readonly codecId: 'pg/text@1';
-            readonly members: readonly [
-              { readonly name: 'ARUCO'; readonly value: 'ARUCO' },
-              { readonly name: 'QR'; readonly value: 'QR' },
-            ];
-          };
           readonly MessageType: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -6754,11 +6875,11 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'WAITING'; readonly value: 'WAITING' },
-              { readonly name: 'VERIFYING'; readonly value: 'VERIFYING' },
               { readonly name: 'PICKING'; readonly value: 'PICKING' },
               { readonly name: 'PLACING'; readonly value: 'PLACING' },
               { readonly name: 'CLOSING'; readonly value: 'CLOSING' },
-              { readonly name: 'PRINTING'; readonly value: 'PRINTING' },
+              { readonly name: 'CONVEYING'; readonly value: 'CONVEYING' },
+              { readonly name: 'QR_SCANNING'; readonly value: 'QR_SCANNING' },
               { readonly name: 'WAXING'; readonly value: 'WAXING' },
               { readonly name: 'DONE'; readonly value: 'DONE' },
               { readonly name: 'ERROR'; readonly value: 'ERROR' },
@@ -6978,14 +7099,6 @@ type ContractBase = Omit<
           readonly ref: {
             readonly namespace: 'public';
             readonly table: 'giftMessage';
-            readonly column: 'qrToken';
-          };
-          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
-        },
-        {
-          readonly ref: {
-            readonly namespace: 'public';
-            readonly table: 'giftMessage';
             readonly column: 'updatedAt';
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'instantNow' };
@@ -7140,6 +7253,14 @@ type ContractBase = Omit<
           };
           readonly onCreate: { readonly kind: 'generator'; readonly id: 'instantNow' };
           readonly onUpdate: { readonly kind: 'generator'; readonly id: 'instantNow' };
+        },
+        {
+          readonly ref: {
+            readonly namespace: 'public';
+            readonly table: 'qrCode';
+            readonly column: 'id';
+          };
+          readonly onCreate: { readonly kind: 'generator'; readonly id: 'uuidv4' };
         },
         {
           readonly ref: {

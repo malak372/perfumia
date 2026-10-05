@@ -14,6 +14,7 @@ import { RealtimeGateway } from '../../realtime/realtime.gateway.js';
 import { NotificationsService } from '../../user/notifications/notifications.service.js';
 import { PersonalizationService } from '../../user/personalization/personalization.service.js';
 import { ReportHardwareErrorDto } from './dto/report-hardware-error.dto.js';
+import { ScanBoxQrDto } from './dto/scan-box-qr.dto.js';
 import { UpdateHardwareStatusDto } from './dto/update-hardware-status.dto.js';
 
 /**
@@ -26,45 +27,57 @@ type DbTransaction = Parameters<
 >[0];
 
 /**
- * Supported hardware execution status values.
+ * Supported hardware execution status values for the updated PERFUMIA flow.
  *
  * @author Malak
  */
 type HardwareStatus =
   | 'WAITING'
-  | 'VERIFYING'
   | 'PICKING'
   | 'PLACING'
   | 'CLOSING'
-  | 'PRINTING'
+  | 'CONVEYING'
+  | 'QR_SCANNING'
   | 'WAXING'
   | 'DONE'
   | 'ERROR'
   | 'CANCELLED';
 
+/**
+ * Normal hardware transitions.
+ *
+ * QR_SCANNING -> WAXING is intentionally NOT listed here. That transition is
+ * performed only by associateBoxQr() after a valid pre-printed box QR has been
+ * scanned and associated with the order.
+ */
 const NEXT_STATUS:
   Partial<Record<
     HardwareStatus,
     HardwareStatus
   >> = {
-    WAITING:
-      'VERIFYING',
-    VERIFYING:
-      'PICKING',
     PICKING:
       'PLACING',
     PLACING:
       'CLOSING',
     CLOSING:
-      'PRINTING',
-    PRINTING:
-      'WAXING',
+      'CONVEYING',
+    CONVEYING:
+      'QR_SCANNING',
     WAXING:
       'DONE',
   };
 
 /**
- * Coordinates hardware job execution, validates state transitions, records hardware events, updates order status, and consumes reserved inventory.
+ * Coordinates the physical PERFUMIA preparation flow.
+ *
+ * Updated design:
+ * - The 4x4 perfume rack uses predefined row/column locations.
+ * - No ArUco/QR verification is required at the perfume bins.
+ * - The gantry retrieves the reserved perfume from its predefined location.
+ * - The box is closed and moved by conveyor.
+ * - A camera scans the QR code already printed on the box.
+ * - The backend associates that QR with the order's text/voice message.
+ * - Only then can wax sealing begin.
  *
  * @author Malak
  */
@@ -79,7 +92,10 @@ export class HardwareService {
   ) {}
 
   /**
-   * Claims the oldest eligible waiting hardware job so only one device executes it.
+   * Claims the oldest eligible waiting hardware job.
+   *
+   * VOICE orders are skipped until their audio file has been uploaded, so a
+   * paid order cannot start physical preparation with missing personalization.
    */
   async claimNextJob() {
     const candidates =
@@ -124,6 +140,24 @@ export class HardwareService {
             return null;
           }
 
+          const giftMessage =
+            await tx.orm.public.GiftMessage.first({
+              orderId:
+                order.id,
+            });
+
+          if (!giftMessage) {
+            return null;
+          }
+
+          if (
+            giftMessage.type ===
+              'VOICE' &&
+            !giftMessage.audioStoragePath
+          ) {
+            return null;
+          }
+
           const updatedJob =
             await tx.orm.public.HardwareJob
               .where({
@@ -134,7 +168,7 @@ export class HardwareService {
               })
               .update({
                 status:
-                  'VERIFYING',
+                  'PICKING',
                 startedAt:
                   job.startedAt ??
                   Temporal.Now.instant(),
@@ -171,9 +205,9 @@ export class HardwareService {
             jobId:
               updatedJob.id,
             status:
-              'VERIFYING',
+              'PICKING',
             message:
-              'Hardware job claimed and verification started.',
+              'Hardware job claimed. Gantry retrieval started.',
           });
 
           const notification =
@@ -231,7 +265,8 @@ export class HardwareService {
   }
 
   /**
-   * Builds the hardware execution payload, including target-bin and personalization data.
+   * Builds the hardware execution payload using the predefined rack location.
+   * No bin marker or printer payload is returned in the updated design.
    */
   async getJobPayload(
     jobId: string,
@@ -251,10 +286,9 @@ export class HardwareService {
       );
     }
 
-    let order =
+    const order =
       await this.prisma.db.orm.public.Order
         .include('selectedPerfume')
-        .include('preference')
         .include('giftMessage')
         .where({
           id:
@@ -268,50 +302,19 @@ export class HardwareService {
       );
     }
 
-    if (
-      !order.giftMessage ||
-      !order.giftMessage.qrUrl
-    ) {
-      await this.prisma.db.transaction(async (tx) => {
-        await this.personalization.createForOrderInTransaction(
-          tx,
-          {
-            orderId:
-              order!.id,
-            type:
-              order!.giftMessage?.type ??
-              'NONE',
-            messageText:
-              order!.giftMessage?.messageText ??
-              null,
-          },
-        );
-      });
-
-      order =
-        await this.prisma.db.orm.public.Order
-          .include('selectedPerfume')
-          .include('preference')
-          .include('giftMessage')
-          .where({
-            id:
-              job.orderId,
-          })
-          .first();
-
-      if (!order) {
-        throw new NotFoundException(
-          'Order not found',
-        );
-      }
+    if (!order.giftMessage) {
+      throw new BadRequestException(
+        'Gift personalization is missing',
+      );
     }
 
-    const qrUrl =
-      order.giftMessage?.qrUrl;
-
-    if (!qrUrl) {
+    if (
+      order.giftMessage.type ===
+        'VOICE' &&
+      !order.giftMessage.audioStoragePath
+    ) {
       throw new BadRequestException(
-        'Gift QR could not be prepared',
+        'Voice personalization is not ready',
       );
     }
 
@@ -325,7 +328,7 @@ export class HardwareService {
           job.retryCount,
         startedAt:
           job.startedAt,
-        targetBin: {
+        targetLocation: {
           id:
             job.targetBin.id,
           code:
@@ -334,10 +337,6 @@ export class HardwareService {
             job.targetBin.row,
           column:
             job.targetBin.column,
-          markerType:
-            job.targetBin.markerType,
-          markerValue:
-            job.targetBin.markerValue,
         },
       },
       order: {
@@ -358,28 +357,36 @@ export class HardwareService {
             order.selectedPerfume.brand,
         },
       },
-      verification: {
-        expectedPerfumeId:
-          order.selectedPerfume.id,
-        expectedSku:
-          order.selectedPerfume.sku,
-        expectedMarkerType:
-          job.targetBin.markerType,
-        expectedMarkerValue:
-          job.targetBin.markerValue,
+      personalization: {
+        type:
+          order.giftMessage.type,
+        textReady:
+          order.giftMessage.type !==
+            'TEXT' ||
+          Boolean(
+            order.giftMessage.messageText,
+          ),
+        voiceReady:
+          order.giftMessage.type !==
+            'VOICE' ||
+          Boolean(
+            order.giftMessage.audioStoragePath,
+          ),
+        requiresPreprintedBoxQrScan:
+          true,
+        qrAssociated:
+          Boolean(
+            order.giftMessage.qrToken,
+          ),
       },
-      personalization:
-        this.personalization.buildPrinterPayload({
-          recipientName:
-            order.preference?.recipientName ??
-            null,
-          qrUrl,
-        }),
     };
   }
 
   /**
-   * Validates and records a hardware state transition and applies related order/inventory effects.
+   * Applies a normal validated hardware state transition.
+   *
+   * The QR_SCANNING -> WAXING transition is handled exclusively by
+   * associateBoxQr() so the wax step cannot begin before QR association.
    */
   async updateStatus(
     jobId: string,
@@ -464,6 +471,26 @@ export class HardwareService {
           );
         }
 
+        if (
+          requestedStatus ===
+          'DONE'
+        ) {
+          const gift =
+            await tx.orm.public.GiftMessage.first({
+              orderId:
+                order.id,
+            });
+
+          if (
+            !gift?.qrToken ||
+            !gift.qrAssociatedAt
+          ) {
+            throw new BadRequestException(
+              'Order cannot finish before the pre-printed box QR is associated',
+            );
+          }
+        }
+
         const updatedJob =
           await tx.orm.public.HardwareJob
             .where({
@@ -504,6 +531,12 @@ export class HardwareService {
               status:
                 orderStatus,
             });
+
+        if (!updatedOrder) {
+          throw new BadRequestException(
+            'Order changed concurrently',
+          );
+        }
 
         await tx.orm.public.HardwareJobEvent.create({
           jobId:
@@ -555,9 +588,7 @@ export class HardwareService {
       result.notification,
     );
 
-    if (
-      result.order
-    ) {
+    if (result.order) {
       this.emitStatuses(
         result.job,
         result.order,
@@ -574,6 +605,143 @@ export class HardwareService {
         null,
       idempotent:
         result.idempotent,
+    };
+  }
+
+  /**
+   * Associates the QR already printed on the current physical box with the
+   * order's gift message, then moves the job from QR_SCANNING to WAXING.
+   */
+  async associateBoxQr(
+    jobId: string,
+    dto: ScanBoxQrDto,
+  ) {
+    const result =
+      await this.prisma.db.transaction(async (tx) => {
+        const job =
+          await tx.orm.public.HardwareJob.first({
+            id:
+              jobId,
+          });
+
+        if (!job) {
+          throw new NotFoundException(
+            'Hardware job not found',
+          );
+        }
+
+        if (
+          ![
+            'QR_SCANNING',
+            'WAXING',
+          ].includes(
+            job.status,
+          )
+        ) {
+          throw new BadRequestException(
+            'Box QR can only be associated during QR_SCANNING',
+          );
+        }
+
+        const order =
+          await tx.orm.public.Order.first({
+            id:
+              job.orderId,
+          });
+
+        if (!order) {
+          throw new NotFoundException(
+            'Order not found',
+          );
+        }
+
+        const association =
+          await this.personalization.associateScannedQrInTransaction(
+            tx,
+            {
+              orderId:
+                order.id,
+              qrValue:
+                dto.qrValue,
+            },
+          );
+
+        if (
+          job.status ===
+          'WAXING'
+        ) {
+          return {
+            job,
+            order,
+            association,
+            idempotent:
+              true,
+          };
+        }
+
+        const updatedJob =
+          await tx.orm.public.HardwareJob
+            .where({
+              id:
+                job.id,
+              status:
+                'QR_SCANNING',
+            })
+            .update({
+              status:
+                'WAXING',
+            });
+
+        if (!updatedJob) {
+          throw new BadRequestException(
+            'Hardware job changed concurrently',
+          );
+        }
+
+        await tx.orm.public.HardwareJobEvent.create({
+          jobId:
+            job.id,
+          status:
+            'WAXING',
+          message:
+            'Pre-printed box QR scanned and associated. Wax sealing may begin.',
+          details: {
+            qrToken:
+              association.qrToken,
+            qrUrl:
+              association.qrUrl,
+          } as any,
+        });
+
+        return {
+          job:
+            updatedJob,
+          order,
+          association,
+          idempotent:
+            false,
+        };
+      });
+
+    this.emitStatuses(
+      result.job,
+      result.order,
+    );
+
+    return {
+      id:
+        result.job.id,
+      status:
+        result.job.status,
+      orderStatus:
+        result.order.status,
+      qrAssociated:
+        true,
+      qrUrl:
+        result.association.qrUrl,
+      idempotent:
+        result.idempotent ||
+        result.association.idempotent,
     };
   }
 
@@ -667,7 +835,10 @@ export class HardwareService {
                 'FAILED',
             });
 
-        if (!updatedJob || !updatedOrder) {
+        if (
+          !updatedJob ||
+          !updatedOrder
+        ) {
           throw new BadRequestException(
             'Hardware job or order changed concurrently',
           );
@@ -714,6 +885,8 @@ export class HardwareService {
           order:
             updatedOrder,
           notification,
+          idempotent:
+            false,
         };
       });
 
@@ -737,11 +910,16 @@ export class HardwareService {
         result.job.errorCode,
       errorMessage:
         result.job.errorMessage,
+      idempotent:
+        result.idempotent,
     };
   }
 
   /**
    * Moves an eligible failed hardware job back into the execution queue.
+   *
+   * Automatic retry is blocked once the perfume has already been physically
+   * consumed from inventory because recovery then requires manual intervention.
    */
   async retry(
     jobId: string,
@@ -837,6 +1015,12 @@ export class HardwareService {
               status:
                 'QUEUED',
             });
+
+        if (!updatedOrder) {
+          throw new BadRequestException(
+            'Order changed concurrently',
+          );
+        }
 
         await tx.orm.public.HardwareJobEvent.create({
           jobId:

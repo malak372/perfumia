@@ -250,7 +250,7 @@ export function validateEnv(
 
     GIFT_PUBLIC_BASE_URL:
       config['GIFT_PUBLIC_BASE_URL'] ??
-      `http://localhost:${port}/gift`,
+      'http://localhost:5173/q',
 
     GIFT_VOICE_BUCKET:
       config['GIFT_VOICE_BUCKET'] ??

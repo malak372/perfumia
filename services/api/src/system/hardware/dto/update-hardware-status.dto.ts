@@ -7,17 +7,19 @@ import {
 } from 'class-validator';
 
 const ALLOWED_STATUSES = [
-  'VERIFYING',
   'PICKING',
   'PLACING',
   'CLOSING',
-  'PRINTING',
-  'WAXING',
+  'CONVEYING',
+  'QR_SCANNING',
   'DONE',
 ] as const;
 
 /**
  * Defines the payload used by trusted hardware to report a new execution state.
+ *
+ * WAXING is entered automatically only after a pre-printed box QR is
+ * successfully scanned and associated with the order.
  *
  * @author Malak
  */

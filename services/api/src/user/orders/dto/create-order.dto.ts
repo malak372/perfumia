@@ -1,4 +1,11 @@
-import { IsEmail, IsIn, IsOptional, IsPhoneNumber, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 /**
  * Defines the validated payload required to create a perfume gift order from a recommendation.
@@ -9,33 +16,70 @@ export class CreateOrderDto {
   /**
    * Identifier of the gift preference used to create the order.
    */
-  @IsUUID() preferenceId!: string;
+  @IsUUID()
+  preferenceId!: string;
+
   /**
    * Identifier of the recommendation run from which the perfume was selected.
    */
-  @IsUUID() recommendationRunId!: string;
+  @IsUUID()
+  recommendationRunId!: string;
+
   /**
    * Identifier of the selected recommended perfume.
    */
-  @IsUUID() selectedPerfumeId!: string;
+  @IsUUID()
+  selectedPerfumeId!: string;
+
   /**
    * Client source from which the order was created.
    */
-  @IsIn(['WEB', 'MOBILE', 'KIOSK']) source!: 'WEB' | 'MOBILE' | 'KIOSK';
+  @IsIn([
+    'WEB',
+    'MOBILE',
+    'KIOSK',
+  ])
+  source!:
+    | 'WEB'
+    | 'MOBILE'
+    | 'KIOSK';
+
   /**
    * Contact email used for guest order ownership and communication.
    */
-  @IsOptional() @IsEmail() contactEmail?: string;
+  @IsOptional()
+  @IsEmail()
+  contactEmail?: string;
+
   /**
    * Optional contact phone number for the order.
    */
-  @IsOptional() @IsString() @MaxLength(30) contactPhone?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  contactPhone?: string;
+
   /**
-   * Type of personalization requested for the gift.
+   * Type of digital personalization requested for the gift.
+   * VOICE audio is uploaded after order creation through the personalization endpoint.
    */
-  @IsOptional() @IsIn(['NONE', 'TEXT']) giftMessageType?: 'NONE' | 'TEXT';
+  @IsOptional()
+  @IsIn([
+    'NONE',
+    'TEXT',
+    'VOICE',
+  ])
+  giftMessageType?:
+    | 'NONE'
+    | 'TEXT'
+    | 'VOICE';
+
   /**
-   * Optional personalized text shown or printed with the gift.
+   * Personalized text displayed when the recipient scans the gift QR.
+   * Required when giftMessageType is TEXT.
    */
-  @IsOptional() @IsString() @MaxLength(1000) messageText?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  messageText?: string;
 }

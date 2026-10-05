@@ -1,21 +1,29 @@
 import {
   Controller,
   Get,
+  Headers,
   Param,
+  Post,
+  Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  FileInterceptor,
+} from '@nestjs/platform-express';
 
+import { OptionalAuth } from '../../common/decorators/optional-auth.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { PersonalizationService } from './personalization.service.js';
 
 /**
- * Provides the public gift page resolved from a secure QR token.
- *
- * Base route:
- * /gift
+ * Provides voice-personalization upload and the public recipient gift page.
  *
  * @author Malak
  */
@@ -27,7 +35,68 @@ export class PersonalizationController {
   ) {}
 
   /**
-   * Returns the public personalized gift content resolved from a secure QR token.
+   * Uploads or replaces the voice message for an order configured as VOICE.
+   * Authenticated users use their bearer token; guest orders use X-Guest-Token.
+   *
+   * POST /user/orders/:orderId/personalization/voice
+   */
+  @OptionalAuth()
+  @RateLimit(20, 60_000)
+  @Post('user/orders/:orderId/personalization/voice')
+  @UseInterceptors(
+    FileInterceptor(
+      'file',
+      {
+        limits: {
+          fileSize:
+            10 * 1024 * 1024,
+          files:
+            1,
+        },
+      },
+    ),
+  )
+  @ApiConsumes(
+    'multipart/form-data',
+  )
+  @ApiBody({
+    schema: {
+      type:
+        'object',
+      required: [
+        'file',
+      ],
+      properties: {
+        file: {
+          type:
+            'string',
+          format:
+            'binary',
+        },
+      },
+    },
+  })
+  uploadVoice(
+    @Req()
+    req: any,
+    @Headers('x-guest-token')
+    guestToken: string | undefined,
+    @Param('orderId')
+    orderId: string,
+    @UploadedFile()
+    file: any,
+  ) {
+    return this.service.uploadVoiceForOrder(
+      req.user ?? null,
+      orderId,
+      guestToken,
+      file,
+    );
+  }
+
+  /**
+   * Returns the public personalized gift content resolved from the QR token
+   * that was scanned from and already printed on the physical box.
    *
    * GET /gift/:token
    */
