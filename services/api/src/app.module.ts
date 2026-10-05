@@ -22,6 +22,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 
+import { AdminModule } from './admin/admin.module.js';
+
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 
@@ -42,6 +44,8 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     StorageModule,
 
     RealtimeModule,
+
+    AdminModule,
   ],
 
   controllers: [
@@ -60,4 +64,4 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }
