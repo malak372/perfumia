@@ -24,6 +24,8 @@ import { RealtimeModule } from './realtime/realtime.module.js';
 import { UserModule } from './user/user.module.js';
 import { SystemModule } from './system/system.module.js';
 
+import { AdminModule } from './admin/admin.module.js';
+
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { RateLimitGuard } from './common/guards/rate-limit.guard.js';
@@ -56,6 +58,7 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard.js';
 
     RealtimeModule,
 
+    AdminModule,
     UserModule,
 
     SystemModule,
@@ -82,4 +85,4 @@ import { RateLimitGuard } from './common/guards/rate-limit.guard.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }
