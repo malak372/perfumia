@@ -5,12 +5,20 @@ import {
 
 import { SupabaseService } from '../supabase/supabase.service.js';
 
+/**
+ * Provides shared file-storage operations through Supabase Storage, including upload, deletion, signed URLs, and public URLs.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class StorageService {
   constructor(
     private readonly supabase: SupabaseService,
   ) {}
 
+  /**
+   * Uploads binary content to the configured Supabase Storage bucket.
+   */
   async uploadFile(params: {
     bucket: string;
     path: string;
@@ -51,6 +59,9 @@ export class StorageService {
     return data;
   }
 
+  /**
+   * Removes a stored object from Supabase Storage.
+   */
   async removeFile(
     bucket: string,
     path: string,
@@ -75,6 +86,9 @@ export class StorageService {
     return data;
   }
 
+  /**
+   * Creates a temporary signed URL for a private stored object.
+   */
   async createSignedUrl(
     bucket: string,
     path: string,
@@ -101,6 +115,9 @@ export class StorageService {
     return data;
   }
 
+  /**
+   * Returns the public URL for an object stored in a public bucket.
+   */
   getPublicUrl(
     bucket: string,
     path: string,

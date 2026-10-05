@@ -10,12 +10,20 @@ import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { Role } from '../enums/role.enum.js';
 
+/**
+ * Enforces role-based authorization after authentication by checking route metadata against the current user's role.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
   ) {}
 
+  /**
+   * Handles can activate for the roles workflow.
+   */
   canActivate(
     context: ExecutionContext,
   ): boolean {

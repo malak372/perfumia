@@ -10,6 +10,11 @@ import {
   SupabaseClient,
 } from '@supabase/supabase-js';
 
+/**
+ * Provides configured Supabase clients for public authentication flows, administrative operations, and access-token verification.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class SupabaseService {
   private readonly url: string;
@@ -46,6 +51,9 @@ export class SupabaseService {
     );
   }
 
+  /**
+   * Creates a request-scoped public Supabase client for end-user authentication flows.
+   */
   createPublicClient() {
     return createClient(
       this.url,
@@ -60,6 +68,9 @@ export class SupabaseService {
     );
   }
 
+  /**
+   * Validates an access token and returns the corresponding Supabase Auth user.
+   */
   async verifyAccessToken(token: string) {
     const client = this.createPublicClient();
 

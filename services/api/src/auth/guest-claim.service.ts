@@ -4,12 +4,25 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service.js';
 
+/**
+ * Claims guest-owned PERFUMIA data after a user verifies the same email address.
+ *
+ * Responsibilities:
+ * - Associate eligible guest orders with the verified account.
+ * - Associate guest payments, preferences, and invoices with the account.
+ * - Preserve ownership continuity when a guest becomes a registered user.
+ *
+ * @author Malak
+ */
 @Injectable()
 export class GuestClaimService {
   constructor(
     private readonly prisma: PrismaService,
   ) {}
 
+  /**
+   * Associates eligible guest records with a newly verified user account.
+   */
   async claimByVerifiedEmail(
     userId: string,
     email: string,
@@ -19,14 +32,6 @@ export class GuestClaimService {
         .trim()
         .toLowerCase();
 
-    /*
-     * Only guest orders:
-     *
-     * userId = NULL
-     *
-     * and the checkout email belongs
-     * to the now-verified account.
-     */
     const guestOrders =
       await this.prisma.db.orm.public.Order
         .where({
@@ -36,96 +41,100 @@ export class GuestClaimService {
         })
         .all();
 
-    let ordersLinked = 0;
-    let paymentsLinked = 0;
-    let preferencesLinked = 0;
-
-    for (
-      const order of guestOrders
-    ) {
-      /*
-       * Use userId = null in the update filter
-       * to make claiming idempotent and safer
-       * against concurrent requests.
-       */
-      const claimedOrder =
-        await this.prisma.db.orm.public.Order
-          .where({
-            id: order.id,
-            userId: null,
-          })
-          .update({
-            userId,
-          });
-
-      if (!claimedOrder) {
-        continue;
-      }
-
-      ordersLinked++;
-
-      /*
-       * The recommendation preference
-       * that generated this order also
-       * becomes owned by the user.
-       */
-      const preference =
-        await this.prisma.db.orm.public.GiftPreference
-          .where({
-            id:
-              order.preferenceId,
-            userId: null,
-          })
-          .update({
-            userId,
-          });
-
-      if (preference) {
-        preferencesLinked++;
-      }
-
-      /*
-       * Claim every Payment belonging
-       * to this guest order.
-       *
-       * This is what makes old guest
-       * payments/receipts appear in the
-       * account after registration.
-       */
-      const guestPayments =
-        await this.prisma.db.orm.public.Payment
-          .where({
-            orderId:
-              order.id,
-            userId: null,
-          })
-          .all();
-
-      for (
-        const payment of guestPayments
-      ) {
-        const claimedPayment =
-          await this.prisma.db.orm.public.Payment
-            .where({
-              id:
-                payment.id,
-              userId:
-                null,
-            })
-            .update({
-              userId,
-            });
-
-        if (claimedPayment) {
-          paymentsLinked++;
-        }
-      }
+    if (!guestOrders.length) {
+      return {
+        ordersLinked: 0,
+        paymentsLinked: 0,
+        preferencesLinked: 0,
+        invoicesLinked: 0,
+      };
     }
 
-    return {
-      ordersLinked,
-      paymentsLinked,
-      preferencesLinked,
-    };
+    const orderIds =
+      guestOrders.map(
+        (order) =>
+          order.id,
+      );
+
+    const preferenceIds =
+      guestOrders.map(
+        (order) =>
+          order.preferenceId,
+      );
+
+    return this.prisma.db.transaction(async (tx) => {
+      const ordersLinked =
+        await tx.orm.public.Order
+          .where({
+            userId:
+              null,
+            contactEmail:
+              normalizedEmail,
+          })
+          .where((order) =>
+            order.id.in(
+              orderIds,
+            ),
+          )
+          .updateAndCount({
+            userId,
+          });
+
+      const preferencesLinked =
+        await tx.orm.public.GiftPreference
+          .where({
+            userId:
+              null,
+          })
+          .where((preference) =>
+            preference.id.in(
+              preferenceIds,
+            ),
+          )
+          .updateAndCount({
+            userId,
+            guestTokenHash:
+              null,
+            guestTokenExpiresAt:
+              null,
+          });
+
+      const paymentsLinked =
+        await tx.orm.public.Payment
+          .where({
+            userId:
+              null,
+          })
+          .where((payment) =>
+            payment.orderId.in(
+              orderIds,
+            ),
+          )
+          .updateAndCount({
+            userId,
+          });
+
+      const invoicesLinked =
+        await tx.orm.public.Invoice
+          .where({
+            userId:
+              null,
+          })
+          .where((invoice) =>
+            invoice.orderId.in(
+              orderIds,
+            ),
+          )
+          .updateAndCount({
+            userId,
+          });
+
+      return {
+        ordersLinked,
+        paymentsLinked,
+        preferencesLinked,
+        invoicesLinked,
+      };
+    });
   }
 }

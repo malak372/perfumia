@@ -3,6 +3,11 @@ import {
   ExecutionContext,
 } from '@nestjs/common';
 
+/**
+ * Extracts the authenticated user or a specific user property from the current HTTP request.
+ *
+ * @author Malak
+ */
 export const CurrentUser =
   createParamDecorator(
     (

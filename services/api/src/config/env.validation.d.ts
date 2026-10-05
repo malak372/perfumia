@@ -1,0 +1,26 @@
+export declare function validateEnv(config: Record<string, unknown>): {
+    PORT: number;
+    FIREBASE_PUSH_ENABLED: boolean;
+    FIREBASE_PROJECT_ID: {};
+    GOOGLE_APPLICATION_CREDENTIALS: {};
+    TRANSACTIONAL_EMAIL_ENABLED: boolean;
+    SMTP_HOST: {};
+    SMTP_PORT: number;
+    SMTP_SECURE: boolean;
+    SMTP_USER: {};
+    SMTP_PASSWORD: {};
+    EMAIL_FROM_NAME: {};
+    EMAIL_FROM_ADDRESS: {};
+    CORS_ORIGINS: {};
+    AI_REQUEST_TIMEOUT_MS: number;
+    AI_MAX_CANDIDATES: number;
+    OPENROUTER_API_KEY: {};
+    OPENROUTER_SITE_URL: {};
+    OPENROUTER_APP_NAME: {};
+    GOOGLE_AI_API_KEY: {};
+    GEMINI_API_KEY: {};
+    GIFT_PUBLIC_BASE_URL: {};
+    GIFT_VOICE_BUCKET: {};
+    SUPPORT_ATTACHMENTS_BUCKET: {};
+    HARDWARE_MAX_RETRIES: number;
+};

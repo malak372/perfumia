@@ -5,6 +5,11 @@ import {
 
 import { RealtimeGateway } from './realtime.gateway.js';
 
+/**
+ * Registers and exports the realtime gateway used by application services.
+ *
+ * @author Malak
+ */
 @Global()
 @Module({
   providers: [
