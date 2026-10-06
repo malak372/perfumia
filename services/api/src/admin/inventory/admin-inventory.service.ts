@@ -182,11 +182,6 @@ export class AdminInventoryService {
                                 .includes(
                                     search,
                                 ) ||
-                            item.markerValue
-                                .toLowerCase()
-                                .includes(
-                                    search,
-                                ) ||
                             item.perfume?.name
                                 .toLowerCase()
                                 .includes(

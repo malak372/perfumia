@@ -4,7 +4,7 @@
  * Provides administrative business logic for PERFUMIA storage bins.
  *
  * Supports bin creation, retrieval, filtering, pagination,
- * perfume assignment, marker management, position validation,
+ * perfume assignment, position validation,
  * and inventory-state inspection.
  *
  * Inventory quantities are not directly modified here. Quantity
@@ -55,20 +55,6 @@ export class AdminBinsService {
                 'Code',
             ).toUpperCase();
 
-        const markerValue =
-            this.normalizeRequiredString(
-                dto.markerValue,
-                'Marker value',
-            );
-
-        await this.ensureCodeAvailable(
-            code,
-        );
-
-        await this.ensureMarkerAvailable(
-            markerValue,
-        );
-
         await this.ensurePositionAvailable(
             dto.row,
             dto.column,
@@ -89,17 +75,6 @@ export class AdminBinsService {
 
                 column:
                     dto.column,
-
-                markerType:
-                    dto.markerType ??
-                    'ARUCO',
-
-                markerValue,
-
-                markerImagePath:
-                    this.normalizeOptionalString(
-                        dto.markerImagePath,
-                    ),
 
                 capacity:
                     dto.capacity ??
@@ -151,15 +126,6 @@ export class AdminBinsService {
                 filtered.filter(
                     (bin) =>
                         bin.perfumeId === null,
-                );
-        }
-
-        if (query.markerType) {
-            filtered =
-                filtered.filter(
-                    (bin) =>
-                        bin.markerType ===
-                        query.markerType,
                 );
         }
 
@@ -232,11 +198,6 @@ export class AdminBinsService {
                     filtered.filter(
                         (bin) =>
                             bin.code
-                                .toLowerCase()
-                                .includes(
-                                    search,
-                                ) ||
-                            bin.markerValue
                                 .toLowerCase()
                                 .includes(
                                     search,
@@ -397,22 +358,6 @@ export class AdminBinsService {
             );
         }
 
-        if (
-            dto.markerValue !==
-            undefined
-        ) {
-            const markerValue =
-                this.normalizeRequiredString(
-                    dto.markerValue,
-                    'Marker value',
-                );
-
-            await this.ensureMarkerAvailable(
-                markerValue,
-                id,
-            );
-        }
-
         const nextRow =
             dto.row ??
             current.row;
@@ -447,13 +392,6 @@ export class AdminBinsService {
             code?: string;
             row?: number;
             column?: number;
-            markerType?:
-            | 'ARUCO'
-            | 'QR';
-            markerValue?: string;
-            markerImagePath?:
-            | string
-            | null;
             capacity?: number;
         } = {};
 
@@ -476,35 +414,6 @@ export class AdminBinsService {
         ) {
             updateData.column =
                 dto.column;
-        }
-
-        if (
-            dto.markerType !==
-            undefined
-        ) {
-            updateData.markerType =
-                dto.markerType;
-        }
-
-        if (
-            dto.markerValue !==
-            undefined
-        ) {
-            updateData.markerValue =
-                this.normalizeRequiredString(
-                    dto.markerValue,
-                    'Marker value',
-                );
-        }
-
-        if (
-            dto.markerImagePath !==
-            undefined
-        ) {
-            updateData.markerImagePath =
-                this.normalizeOptionalString(
-                    dto.markerImagePath,
-                );
         }
 
         if (
@@ -663,55 +572,6 @@ export class AdminBinsService {
     }
 
     /**
-     * Resolves a bin using the marker detected by the camera.
-     *
-     * This provides the administrative verification logic that will
-     * later be used by the gantry/hardware workflow.
-     */
-    async findByMarker(
-        markerValue: string,
-    ) {
-        const normalized =
-            this.normalizeRequiredString(
-                markerValue,
-                'Marker value',
-            );
-
-        const bin =
-            await this.prisma.db.orm.public.Bin.first({
-                markerValue:
-                    normalized,
-            });
-
-        if (!bin) {
-            throw new NotFoundException(
-                'No bin is assigned to this marker',
-            );
-        }
-
-        const perfume =
-            bin.perfumeId
-                ? await this.prisma.db.orm.public.Perfume.first({
-                    id:
-                        bin.perfumeId,
-                })
-                : null;
-
-        return {
-            success: true,
-
-            verified: true,
-
-            bin:
-                this.withInventoryState(
-                    bin,
-                ),
-
-            perfume,
-        };
-    }
-
-    /**
      * Ensures that a bin exists.
      */
     private async ensureBinExists(
@@ -769,28 +629,6 @@ export class AdminBinsService {
         ) {
             throw new ConflictException(
                 'A bin with this code already exists',
-            );
-        }
-    }
-
-    /**
-     * Prevents duplicate QR or ArUco marker values.
-     */
-    private async ensureMarkerAvailable(
-        markerValue: string,
-        excludeId?: string,
-    ) {
-        const existing =
-            await this.prisma.db.orm.public.Bin.first({
-                markerValue,
-            });
-
-        if (
-            existing &&
-            existing.id !== excludeId
-        ) {
-            throw new ConflictException(
-                'This marker is already assigned to another bin',
             );
         }
     }

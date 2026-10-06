@@ -2,6 +2,9 @@
   "compilerOptions": {
     "module": "preserve",
     "moduleResolution": "bundler",
+    "rootDir": "./src",
+    "outDir": "./dist",
+
     "resolvePackageJsonExports": true,
     "esModuleInterop": true,
     "isolatedModules": true,
@@ -18,15 +21,17 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
     "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false,
+    "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true,
     "types": [
       "node"
     ]
   },
+
   "include": [
     "src/**/*.ts"
   ],
+
   "exclude": [
     "node_modules",
     "dist",

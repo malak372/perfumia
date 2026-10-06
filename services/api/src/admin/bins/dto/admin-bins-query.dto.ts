@@ -27,13 +27,6 @@ export class AdminBinsQueryDto {
 
     @IsOptional()
     @IsIn([
-        'ARUCO',
-        'QR',
-    ])
-    markerType?: 'ARUCO' | 'QR';
-
-    @IsOptional()
-    @IsIn([
         'assigned',
         'unassigned',
         'all',

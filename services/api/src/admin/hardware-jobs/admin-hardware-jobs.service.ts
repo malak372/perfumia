@@ -185,12 +185,6 @@ export class AdminHardwareJobsService {
                                     search,
                                 ) === true ||
 
-                            job.targetBin
-                                ?.markerValue
-                                .toLowerCase()
-                                .includes(
-                                    search,
-                                ) === true ||
 
                             job.perfume
                                 ?.name

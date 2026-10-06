@@ -4,7 +4,7 @@
  * Handles administrative storage bin management requests
  * in the PERFUMIA system. Provides protected endpoints for
  * creating, retrieving, updating, assigning perfumes,
- * unassigning perfumes, and resolving bins by marker value.
+ * and unassigning perfumes.
  *
  * @author Eman
  */
@@ -81,7 +81,7 @@ export class AdminBinsController {
      * Creates a new storage bin.
      *
      * The bin is registered with its physical position,
-     * capacity, marker information, and optional perfume assignment.
+     * capacity and optional perfume assignment.
      *
      * @param dto Data required to create the bin.
      * @returns The newly created storage bin.
@@ -110,29 +110,6 @@ export class AdminBinsController {
     ) {
         return this.service.findAll(
             query,
-        );
-    }
-
-    /**
-     * Resolves a storage bin using its QR or ArUco marker value.
-     *
-     * This endpoint can be used to verify the physical bin
-     * identified by a scanned marker.
-     *
-     * @param markerValue Marker value detected from the bin.
-     * @returns The matching bin and its assigned perfume.
-     */
-    @Get(
-        'marker/:markerValue',
-    )
-    findByMarker(
-        @Param(
-            'markerValue',
-        )
-        markerValue: string,
-    ) {
-        return this.service.findByMarker(
-            markerValue,
         );
     }
 
