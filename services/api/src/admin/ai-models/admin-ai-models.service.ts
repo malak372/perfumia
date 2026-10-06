@@ -280,6 +280,7 @@ export class AdminAiModelsService {
 
             provider?:
             | 'OPENAI'
+            | 'OPENROUTER'
             | 'GOOGLE'
             | 'ANTHROPIC'
             | 'OTHER';
@@ -480,6 +481,7 @@ export class AdminAiModelsService {
     private async ensureUniqueModel(
         provider:
             | 'OPENAI'
+            | 'OPENROUTER'
             | 'GOOGLE'
             | 'ANTHROPIC'
             | 'OTHER',

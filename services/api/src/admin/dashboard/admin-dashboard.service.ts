@@ -43,6 +43,7 @@ export class AdminDashboardService {
      * - Payment status statistics.
      * - Hardware job activity and errors.
      * - Support tickets and contact messages.
+     * - Pre-generated box QR assignment statistics.
      *
      * @returns An object containing the summarized administrative statistics.
      */
@@ -56,6 +57,7 @@ export class AdminDashboardService {
             hardwareJobs,
             supportTickets,
             contactMessages,
+            qrCodes,
         ] = await Promise.all([
             this.prisma.db.orm.public.User.all(),
 
@@ -72,6 +74,8 @@ export class AdminDashboardService {
             this.prisma.db.orm.public.SupportTicket.all(),
 
             this.prisma.db.orm.public.ContactMessage.all(),
+
+            this.prisma.db.orm.public.QrCode.all(),
         ]);
 
         // Excludes soft-deleted user accounts.
@@ -261,6 +265,23 @@ export class AdminDashboardService {
 
                     newContactMessages:
                         newContactMessages.length,
+                },
+
+                qrCodes: {
+                    total:
+                        qrCodes.length,
+
+                    assigned:
+                        qrCodes.filter(
+                            (qr) =>
+                                qr.giftId !== null,
+                        ).length,
+
+                    unassigned:
+                        qrCodes.filter(
+                            (qr) =>
+                                qr.giftId === null,
+                        ).length,
                 },
             },
         };

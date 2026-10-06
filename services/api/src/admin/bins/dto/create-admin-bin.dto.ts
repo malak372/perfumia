@@ -7,7 +7,6 @@
  */
 
 import {
-    IsIn,
     IsInt,
     IsNotEmpty,
     IsOptional,
@@ -36,23 +35,6 @@ export class CreateAdminBinDto {
     @IsInt()
     @Min(1)
     column!: number;
-
-    @IsOptional()
-    @IsIn([
-        'ARUCO',
-        'QR',
-    ])
-    markerType?: 'ARUCO' | 'QR';
-
-    @IsString()
-    @IsNotEmpty()
-    @MaxLength(150)
-    markerValue!: string;
-
-    @IsOptional()
-    @IsString()
-    @MaxLength(500)
-    markerImagePath?: string;
 
     @IsOptional()
     @Type(() => Number)
