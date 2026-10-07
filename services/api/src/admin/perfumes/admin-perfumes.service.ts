@@ -16,6 +16,8 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 
+import { randomBytes } from 'node:crypto';
+
 import type {
     Numeric,
 } from '@prisma/orm-postgres/target/codec-types';
@@ -23,6 +25,10 @@ import type {
 import {
     PrismaService,
 } from '../../prisma/prisma.service.js';
+
+import {
+    StorageService,
+} from '../../storage/storage.service.js';
 
 import {
     AdminPerfumesQueryDto,
@@ -47,7 +53,25 @@ import {
 export class AdminPerfumesService {
     constructor(
         private readonly prisma: PrismaService,
+        private readonly storage: StorageService,
     ) { }
+
+    /**
+     * Adds the public Supabase Storage URL used by the web applications.
+     * The database remains the source of truth; the URL is derived from
+     * imageStoragePath and is never hard-coded in the frontend.
+     */
+    private withImage(perfume: any) {
+        return {
+            ...perfume,
+            imageUrl: perfume.imageStoragePath
+                ? this.storage.getPublicUrl(
+                    'perfume-images',
+                    perfume.imageStoragePath,
+                ).publicUrl
+                : null,
+        };
+    }
 
     /**
      * Creates a new perfume.
@@ -137,7 +161,7 @@ export class AdminPerfumesService {
 
         return {
             success: true,
-            perfume,
+            perfume: this.withImage(perfume),
         };
     }
 
@@ -344,7 +368,9 @@ export class AdminPerfumesService {
             },
 
             perfumes:
-                paginated,
+                paginated.map(
+                    (perfume) => this.withImage(perfume),
+                ),
         };
     }
 
@@ -407,7 +433,7 @@ export class AdminPerfumesService {
         return {
             success: true,
 
-            perfume,
+            perfume: this.withImage(perfume),
 
             inventory: {
                 bins:
@@ -613,7 +639,7 @@ export class AdminPerfumesService {
 
         return {
             success: true,
-            perfume,
+            perfume: this.withImage(perfume),
         };
     }
 
@@ -644,7 +670,7 @@ export class AdminPerfumesService {
 
         return {
             success: true,
-            perfume,
+            perfume: this.withImage(perfume),
         };
     }
 
@@ -675,7 +701,137 @@ export class AdminPerfumesService {
 
         return {
             success: true,
-            perfume,
+            perfume: this.withImage(perfume),
+        };
+    }
+
+    /**
+     * Uploads or replaces the image of a perfume in Supabase Storage.
+     * Only common web image formats are accepted and files are capped at 8 MB.
+     */
+    async uploadImage(
+        id: string,
+        file: any,
+    ) {
+        const perfume = await this.ensureExists(id);
+
+        if (!file?.buffer || !file?.mimetype) {
+            throw new BadRequestException(
+                'Perfume image file is required',
+            );
+        }
+
+        const allowedTypes = new Map<string, string>([
+            ['image/jpeg', 'jpg'],
+            ['image/png', 'png'],
+            ['image/webp', 'webp'],
+        ]);
+
+        const extension = allowedTypes.get(file.mimetype);
+
+        if (!extension) {
+            throw new BadRequestException(
+                'Only JPG, PNG, and WEBP perfume images are supported',
+            );
+        }
+
+        if (file.buffer.byteLength > 8 * 1024 * 1024) {
+            throw new BadRequestException(
+                'Perfume image must be 8 MB or smaller',
+            );
+        }
+
+        const storagePath =
+            `${id}/${Date.now()}-${randomBytes(6).toString('hex')}.${extension}`;
+
+        await this.storage.uploadFile({
+            bucket: 'perfume-images',
+            path: storagePath,
+            buffer: file.buffer,
+            contentType: file.mimetype,
+            upsert: false,
+        });
+
+        let updated: any;
+
+        try {
+            updated = await this.prisma.db.orm.public.Perfume
+                .where({ id })
+                .update({
+                    imageStoragePath: storagePath,
+                });
+        } catch (error) {
+            try {
+                await this.storage.removeFile(
+                    'perfume-images',
+                    storagePath,
+                );
+            } catch {
+                // Best-effort cleanup when persistence fails.
+            }
+            throw error;
+        }
+
+        if (!updated) {
+            throw new NotFoundException(
+                'Perfume not found',
+            );
+        }
+
+        if (
+            perfume.imageStoragePath &&
+            perfume.imageStoragePath !== storagePath
+        ) {
+            try {
+                await this.storage.removeFile(
+                    'perfume-images',
+                    perfume.imageStoragePath,
+                );
+            } catch {
+                // The new image is already persisted; stale-file cleanup is best effort.
+            }
+        }
+
+        return {
+            success: true,
+            perfume: this.withImage(updated),
+        };
+    }
+
+    /**
+     * Removes the currently assigned perfume image from storage and the DB.
+     */
+    async removeImage(
+        id: string,
+    ) {
+        const perfume = await this.ensureExists(id);
+
+        const updated = await this.prisma.db.orm.public.Perfume
+            .where({ id })
+            .update({
+                imageStoragePath: null,
+            });
+
+        if (!updated) {
+            throw new NotFoundException(
+                'Perfume not found',
+            );
+        }
+
+        if (perfume.imageStoragePath) {
+            try {
+                await this.storage.removeFile(
+                    'perfume-images',
+                    perfume.imageStoragePath,
+                );
+            } catch {
+                // DB state is authoritative; cleanup can be retried later.
+            }
+        }
+
+        return {
+            success: true,
+            perfume: this.withImage(updated),
         };
     }
 

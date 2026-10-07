@@ -23,3 +23,4 @@ migrate-debug.txt
 **/migrate-debug.txt
 
 secrets
+*.zip

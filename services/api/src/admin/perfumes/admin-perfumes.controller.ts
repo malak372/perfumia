@@ -11,17 +11,26 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
     Param,
     Patch,
     Post,
     Query,
+    UploadedFile,
+    UseInterceptors,
 } from '@nestjs/common';
 
 import {
     ApiBearerAuth,
+    ApiBody,
+    ApiConsumes,
     ApiTags,
 } from '@nestjs/swagger';
+
+import {
+    FileInterceptor,
+} from '@nestjs/platform-express';
 
 import {
     Roles,
@@ -143,6 +152,66 @@ export class AdminPerfumesController {
         return this.service.update(
             id,
             dto,
+        );
+    }
+
+    /**
+     * Uploads or replaces the image used for a perfume.
+     * The actual file is stored by the backend in Supabase Storage.
+     */
+    @Post(':id/image')
+    @UseInterceptors(
+        FileInterceptor(
+            'file',
+            {
+                limits: {
+                    fileSize:
+                        8 * 1024 * 1024,
+                    files: 1,
+                },
+            },
+        ),
+    )
+    @ApiConsumes(
+        'multipart/form-data',
+    )
+    @ApiBody({
+        schema: {
+            type: 'object',
+            required: [
+                'file',
+            ],
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    uploadImage(
+        @Param('id')
+        id: string,
+
+        @UploadedFile()
+        file: any,
+    ) {
+        return this.service.uploadImage(
+            id,
+            file,
+        );
+    }
+
+    /**
+     * Removes the assigned image from a perfume.
+     */
+    @Delete(':id/image')
+    removeImage(
+        @Param('id')
+        id: string,
+    ) {
+        return this.service.removeImage(
+            id,
         );
     }
 

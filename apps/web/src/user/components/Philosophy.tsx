@@ -1,0 +1,3 @@
+import { ArrowUpRight } from '../../shared/Icons'
+interface Props { onOpenFinder: () => void }
+export function Philosophy({ onOpenFinder }: Props){return <section className="philosophy-section"><div className="flower-field left"/><div className="flower-field right"/><span className="section-kicker">✦ &nbsp; THE PERFUMIA PHILOSOPHY</span><h2>The Perfect Scent. Chosen Intelligently.</h2><p>We believe the most beautiful gifts begin with understanding someone. Let a little intelligence turn that understanding into something unforgettable.</p><button className="button button-primary" onClick={onOpenFinder}>Find Their Perfect Scent <ArrowUpRight/></button></section>}
