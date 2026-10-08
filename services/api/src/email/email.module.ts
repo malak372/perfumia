@@ -8,10 +8,10 @@ import { EmailService } from './email.service.js';
  * Provides transactional email delivery for PERFUMIA business events.
  *
  * Responsibilities:
- * - Configure the SMTP mail transport.
+ * - Deliver via Resend HTTPS API on Railway Hobby or SMTP locally.
  * - Deliver transactional order, payment, invoice, and support emails.
  * - Respect user email notification preferences.
- * - Keep SMTP failures isolated from core business operations.
+ * - Keep email provider failures isolated from core business operations.
  *
  * @author Malak
  */

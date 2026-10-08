@@ -45,10 +45,10 @@ type TransactionalNotificationEmailInput = {
 };
 
 /**
- * Delivers PERFUMIA transactional emails through the configured SMTP server.
+ * Delivers PERFUMIA transactional emails through HTTPS (Resend) or SMTP.
  *
  * Responsibilities:
- * - Initialize Nodemailer with environment-based SMTP configuration.
+ * - Use Resend HTTPS API on Railway Hobby; optionally allow SMTP locally.
  * - Respect global and category-specific user email preferences.
  * - Resolve recipient and order/invoice context from the database.
  * - Render a suitable transactional email template.
@@ -80,11 +80,8 @@ export class EmailService {
     code?: string;
     resetUrl?: string;
   }): Promise<void> {
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD ||
-        !process.env.EMAIL_FROM_ADDRESS) {
-      this.logger.error('Authentication email cannot be sent: SMTP configuration missing');
-      throw new ServiceUnavailableException('Email delivery is not configured. Please contact support.');
-    }
+    // Validate the selected provider without requiring SMTP credentials for Resend.
+    this.ensureEmailConfiguration();
     const escape = (value: string) => value.replace(/[&<>"']/g, char =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
     const otp = input.purpose === 'signup' ? input.code : undefined;
@@ -110,15 +107,13 @@ export class EmailService {
       ? `PERFUMIA verification code: ${otp}\nDo not share this code.`
       : `Reset your PERFUMIA password: ${input.resetUrl}\nIf you did not request this, ignore this email.`;
     try {
-      await this.getTransporter().sendMail({
-        from: { name: this.fromName(), address: this.fromAddress() },
+      await this.deliverEmail({
         to: input.to, subject: input.subject, html, text,
       });
     } catch (error) {
-      // Log actionable SMTP metadata, NOT passwords, verification codes or recipient addresses.
-      // The previous implementation logged only "Error", concealing the actual SMTP failure.
+      // Log safe provider status only; never log a verification code, secret or email address.
       this.logger.error(
-        `Authentication SMTP delivery failed (${input.purpose}): ${this.smtpErrorSummary(error)}`,
+        `Authentication email delivery failed (${input.purpose}): ${this.deliveryErrorSummary(error)}`,
       );
       throw new ServiceUnavailableException('Unable to send email right now. Please try again later.');
     }
@@ -174,46 +169,26 @@ export class EmailService {
           context,
         );
 
-      const transporter =
-        this.getTransporter();
-
-      const info =
-        await transporter.sendMail({
-          from: {
-            name:
-              this.fromName(),
-            address:
-              this.fromAddress(),
-          },
-          to:
-            context.user.email,
-          subject:
-            template.subject,
-          html:
-            template.html,
-          text:
-            this.toPlainText(
-              template.html,
-            ),
-        });
+      const info = await this.deliverEmail({
+        to: context.user.email,
+        subject: template.subject,
+        html: template.html,
+        text: this.toPlainText(template.html),
+      });
 
       return {
         sent: true,
-        messageId:
-          info.messageId,
+        messageId: info.messageId,
       };
     } catch (error) {
       this.logger.error(
-        `Transactional email delivery failed for user ${input.userId}`,
-        error instanceof Error
-          ? error.stack
-          : String(error),
+        `Transactional email delivery failed: ${this.deliveryErrorSummary(error)}`,
       );
 
       return {
         sent: false,
         reason:
-          'smtp_delivery_failed',
+          'email_delivery_failed',
       };
     }
   }
@@ -415,6 +390,89 @@ export class EmailService {
     }
 
     return true;
+  }
+
+  /** Use Resend's HTTPS API on Railway Hobby; keep SMTP as a local option. */
+  private emailProvider(): 'resend' | 'smtp' {
+    return (process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase() === 'resend'
+      ? 'resend'
+      : 'smtp';
+  }
+
+  private ensureEmailConfiguration(): void {
+    if (!this.fromAddress()) {
+      throw new ServiceUnavailableException('Email sender is not configured.');
+    }
+    if (this.emailProvider() === 'resend') {
+      if (!(process.env.RESEND_API_KEY || '').trim()) {
+        throw new ServiceUnavailableException('Resend API key is not configured.');
+      }
+    } else if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      throw new ServiceUnavailableException('SMTP delivery is not configured.');
+    }
+  }
+
+  private async deliverEmail(input: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+  }): Promise<{ messageId: string }> {
+    this.ensureEmailConfiguration();
+    if (this.emailProvider() === 'resend') {
+      return this.sendViaResend(input);
+    }
+    const info = await this.getTransporter().sendMail({
+      from: { name: this.fromName(), address: this.fromAddress() },
+      ...input,
+    });
+    return { messageId: info.messageId || '' };
+  }
+
+  private async sendViaResend(input: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+  }): Promise<{ messageId: string }> {
+    // Native fetch: no additional npm dependency, compatible with modern Node.js.
+    // Do not log the HTTP body: it can contain addresses or user data.
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `${this.fromName()} <${this.fromAddress()}>`,
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`RESEND_HTTP_${response.status}`);
+    }
+    const result = await response.json() as { id?: unknown };
+    if (typeof result.id !== 'string' || !result.id) {
+      throw new Error('RESEND_MISSING_MESSAGE_ID');
+    }
+    return { messageId: result.id };
+  }
+
+  private deliveryErrorSummary(error: unknown): string {
+    if (error instanceof Error && /^RESEND_(HTTP_\d{3}|MISSING_MESSAGE_ID)$/.test(error.message)) {
+      return error.message;
+    }
+    if (this.emailProvider() === 'resend') {
+      return error instanceof Error && error.name === 'TimeoutError'
+        ? 'RESEND_TIMEOUT'
+        : 'RESEND_NETWORK_ERROR';
+    }
+    return this.smtpErrorSummary(error);
   }
 
   /**
