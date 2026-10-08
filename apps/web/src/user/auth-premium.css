@@ -1,0 +1,560 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+/* PERFUMIA customer authentication — isolated from the storefront and admin. */
+.pf-auth {
+  --auth-ink:#38262d;
+  --auth-muted:#78686e;
+  --auth-rose:#a35b6b;
+  --auth-berry:#83384f;
+  --auth-gold:#b88050;
+  --auth-line:#e8d9d5;
+  --auth-white:#fffdfb;
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:radial-gradient(circle at 6% 1%,#ffeae7 0,transparent 41%),radial-gradient(circle at 94% 97%,#eed0ce 0,transparent 42%),#f9f2ef;
+  color:var(--auth-ink);
+  min-height:100vh;
+  min-height:100dvh;
+  display:grid;
+  place-items:center;
+  padding:clamp(14px,2.8vw,46px);
+  isolation:isolate;
+  position:relative;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+.pf-auth *, .pf-auth *::before,.pf-auth *::after {box-sizing:border-box}
+.pf-auth :is(button,input,a) {font-family:'DM Sans',system-ui,sans-serif}
+.pf-auth a {text-decoration:none}
+.pf-auth-glow {pointer-events:none;position:absolute;inset:0;z-index:-1;background-image:radial-gradient(circle at 15% 30%,rgba(255,255,255,.7) 0 2px,transparent 3px),radial-gradient(circle at 75% 55%,rgba(255,255,255,.7) 0 2px,transparent 3px);background-size:130px 130px,215px 215px;opacity:.45}
+.pf-auth-shell {display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1fr);width:min(1140px,100%);min-height:min(718px,calc(100dvh - 54px));border-radius:27px;box-shadow:0 30px 90px rgba(83,48,55,.13),0 2px 18px rgba(83,48,55,.045);border:1px solid rgba(255,255,255,.76);background:var(--auth-white);overflow:hidden;animation:pfAuthAppear .6s cubic-bezier(.2,.8,.2,1) both}
+.pf-auth-story {min-width:0;min-height:660px;position:relative;overflow:hidden;background:#b77e75;display:flex;flex-direction:column;justify-content:space-between;padding:37px clamp(30px,4.1vw,55px) 37px;color:white}
+.pf-auth-photo {position:absolute;inset:0;background-image:url('/perfumia-gift-hero.webp');background-size:cover;background-position:56% center;transform:scale(1.035);animation:pfAuthKenburn 20s ease-in-out alternate infinite}
+.pf-auth-story-shade {position:absolute;inset:0;background:linear-gradient(180deg,rgba(49,28,30,.32),rgba(71,35,43,.02) 26%,rgba(45,22,27,.12) 52%,rgba(54,27,32,.79) 100%),linear-gradient(100deg,rgba(44,23,28,.17),transparent 70%)}
+.pf-auth-story-brand {position:relative;z-index:2;display:inline-flex;align-items:center;gap:10px;width:max-content;color:#fff9ed;text-shadow:0 2px 18px rgba(50,20,20,.17)}
+.pf-auth-story-brand svg {width:37px;height:40px;flex:none;color:#ffe2ae}
+.pf-auth-story-brand span {display:flex;flex-direction:column;gap:1px}
+.pf-auth-story-brand strong {font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:600;letter-spacing:.14em;line-height:.97}
+.pf-auth-story-brand small {font-size:8px;letter-spacing:.2em;font-weight:600;color:#ffe2cd}
+.pf-auth-story-copy {position:relative;z-index:1;margin-top:auto;max-width:410px;animation:pfAuthFadeUp .7s .12s both}
+.pf-auth-story-overline {font-size:10px;font-weight:700;letter-spacing:.23em;color:#ffe0c6;display:flex;align-items:center;gap:11px}
+.pf-auth-sparkle {font-size:18px;color:#ffdfb5}
+.pf-auth-story-copy h2 {font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(43px,4vw,60px);line-height:1.02;letter-spacing:-.035em;font-weight:500;margin:19px 0 14px;text-wrap:balance}
+.pf-auth-story-copy p {font-size:13px;line-height:1.85;color:#fff1e7;max-width:300px;margin:0}
+.pf-auth-story-rule {display:flex;align-items:center;gap:12px;max-width:160px;margin-top:28px;color:#edd0a1;opacity:.84}
+.pf-auth-story-rule>span {height:1px;flex:1;background:currentColor}
+.pf-auth-story-rule svg {width:23px;height:23px}
+.pf-auth-story-signature {position:relative;z-index:2;display:block;padding-top:45px;color:#ffeadb;font-family:'Cormorant Garamond',Georgia,serif;font-size:17px;font-style:italic;letter-spacing:.025em}
+.pf-auth-paper {min-width:0;display:flex;flex-direction:column;padding:27px clamp(31px,4.4vw,67px) 25px;position:relative;background:linear-gradient(130deg,#fffefd 0%,#fffaf8 65%,#fef8f5 100%)}
+.pf-auth-paper::before {content:'';width:240px;height:240px;position:absolute;right:-125px;top:-130px;border:1px solid #ead7ce;border-radius:50%;pointer-events:none;opacity:.8}
+.pf-auth-paper::after {content:'';width:170px;height:170px;position:absolute;right:-82px;top:-94px;border:1px solid #ead7ce;border-radius:50%;pointer-events:none;opacity:.7}
+.pf-auth-paper-head {display:flex;justify-content:flex-end;align-items:center;min-height:25px;z-index:2}
+.pf-auth-return {display:inline-flex;align-items:center;gap:9px;color:#867077;font-size:11px;font-weight:600;transition:color .2s}
+.pf-auth-return span {font-size:18px;line-height:.7;font-weight:400;transition:transform .2s}
+.pf-auth-return:hover {color:var(--auth-berry)}
+.pf-auth-return:hover span {transform:translateX(-4px)}
+.pf-auth-mobile-brand {display:none}
+.pf-auth-form-area {width:100%;max-width:425px;margin:auto;position:relative;z-index:2;padding:29px 0 24px}
+.pf-auth-chapter {display:flex;gap:10px;align-items:center;font-size:10px;font-weight:700;letter-spacing:.21em;color:#b27475;text-transform:uppercase;margin-bottom:15px}
+.pf-auth-chapter-line {width:23px;height:1px;background:#b98081;flex:none}
+.pf-auth-heading {margin:0 0 26px}
+.pf-auth-mini-kicker {display:block;color:#b67f76;font-size:10px;font-weight:700;letter-spacing:.2em;margin-bottom:5px}
+.pf-auth-title {font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,4.25vw,62px);line-height:1.05;letter-spacing:-.04em;font-weight:600;color:#3c2930;margin:0 0 9px;text-wrap:balance}
+.pf-auth-title em {font-weight:500;color:#a65e6c}
+.pf-auth-subtitle {font-size:13px;color:#7f6c70;line-height:1.85;margin:0;max-width:385px}
+.pf-auth-form {display:grid;gap:15px}
+.pf-auth-field {display:block;min-width:0}
+.pf-auth-field>span {display:block;color:#5c434b;font-size:11px;font-weight:700;letter-spacing:.025em;margin-bottom:8px}
+.pf-auth-field input {display:block;height:48px;width:100%;border:1px solid #e9d9d3;border-radius:11px;background:#fff;color:#462c35;font-size:13px;font-weight:500;padding:0 15px;outline:0;box-shadow:0 2px 7px rgba(116,69,73,.018);transition:border-color .2s,box-shadow .2s,background-color .2s}
+.pf-auth-field input::placeholder {color:#aa9a9c;font-weight:400}
+.pf-auth-field input:hover {border-color:#d6b8b5}
+.pf-auth-field input:focus {border-color:#ae7182;box-shadow:0 0 0 4px rgba(177,101,126,.1);background:#fff}
+.pf-auth-input-wrap {position:relative}
+.pf-auth-input-wrap input {padding-right:65px}
+.pf-auth-peek {position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;color:#a35f70;font-size:11px;font-weight:700;min-width:45px;min-height:34px;cursor:pointer;border-radius:8px}
+.pf-auth-peek:hover {background:#fbefec}
+.pf-auth-form-options {display:flex;justify-content:flex-end;margin:-1px 0 0}
+.pf-auth-form-options a,.pf-auth-switch a,.pf-auth-guest a {color:#984d61;font-size:12px;font-weight:700}
+.pf-auth-form-options a:hover,.pf-auth-switch a:hover,.pf-auth-guest a:hover {text-decoration:underline;text-underline-offset:3px}
+.pf-auth-submit {display:flex;align-items:center;justify-content:center;gap:17px;min-height:50px;width:100%;border:1px solid #a55e6c;border-radius:12px;background:linear-gradient(105deg,#b9777a 0%,#9f5568 52%,#7f3850 100%);box-shadow:0 11px 23px rgba(135,62,82,.18);color:white!important;font-size:13px;font-weight:700;letter-spacing:.012em;cursor:pointer;transition:transform .2s,box-shadow .2s,filter .2s;text-align:center;padding:12px 18px;margin-top:3px}
+.pf-auth-submit>span {font-size:18px;line-height:1;transition:transform .2s}
+.pf-auth-submit:hover:not(:disabled) {box-shadow:0 13px 28px rgba(135,62,82,.25);transform:translateY(-2px);filter:saturate(1.05)}
+.pf-auth-submit:hover:not(:disabled)>span {transform:translate(2px,-2px)}
+.pf-auth-submit:disabled {opacity:.6;cursor:not-allowed;box-shadow:none}
+.pf-auth-divider {display:flex;align-items:center;gap:16px;font-size:10px;color:#ab9798;letter-spacing:.17em;margin:24px 0 17px}
+.pf-auth-divider>span {height:1px;background:#eadedb;flex:1}
+.pf-auth-switch {font-size:12px;color:#716067;text-align:center;line-height:1.7;margin:18px 0 0}
+.pf-auth-switch a {margin-left:4px}
+.pf-auth-guest {font-size:11px;line-height:1.75;color:#928184;text-align:center;margin:18px 0 0}
+.pf-auth-paper-foot {display:flex;align-items:center;justify-content:center;gap:7px;font-size:9px;letter-spacing:.17em;color:#bb9a95;margin-top:auto;padding:12px 0 0}
+.pf-auth-paper-foot svg {width:17px;height:17px;color:#b78b75}
+.pf-auth-notice {border-radius:10px;padding:11px 13px;font-size:12px;line-height:1.65;word-break:break-word}
+.pf-auth-notice-error {color:#964656;background:#fff0f0;border:1px solid #f1c8cb}
+.pf-auth-notice-success {color:#467053;background:#f0f9f0;border:1px solid #c9ddcb}
+.pf-auth-notice a {color:inherit;text-decoration:underline;font-weight:700}
+.pf-auth-strength {display:flex;align-items:center;gap:12px;margin-top:-7px}
+.pf-auth-strength-bars {display:flex;gap:4px;min-width:120px}
+.pf-auth-strength-bars span {height:4px;flex:1;border-radius:99px;background:#efe4e1;transition:background .2s}
+.pf-auth-strength-bars span.is-active.grade-1 {background:#c3707a}
+.pf-auth-strength-bars span.is-active.grade-2 {background:#d69972}
+.pf-auth-strength-bars span.is-active.grade-3 {background:#af9a6c}
+.pf-auth-strength-bars span.is-active.grade-4 {background:#6a9d83}
+.pf-auth-strength small {font-size:10px;color:#968489}
+.pf-auth-mail-emblem {display:grid;place-items:center;width:62px;height:62px;margin:0 0 20px;background:#f9eae7;border:1px solid #f0d9d1;border-radius:19px;box-shadow:0 10px 28px rgba(130,72,83,.08);color:#ac6873;position:relative}
+.pf-auth-mail-emblem::after {content:'✦';position:absolute;right:-7px;top:-8px;font-size:19px;color:#cf9a71}
+.pf-auth-mail-emblem svg {width:35px;height:35px}
+.pf-auth-code-group {padding:0;margin:3px 0 2px;border:0;min-width:0}
+.pf-auth-code-group legend {color:#5c434b;font-size:11px;font-weight:700;margin-bottom:10px;padding:0}
+.pf-auth-otp {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.pf-auth-otp input {width:100%;height:56px;text-align:center;background:#fff;border:1px solid #e3d4d0;border-radius:11px;color:#7b3a51;font:600 26px 'Cormorant Garamond',Georgia,serif;outline:none;transition:border-color .2s,box-shadow .2s}
+.pf-auth-otp input:focus {border-color:#ae7182;box-shadow:0 0 0 4px rgba(177,101,126,.1)}
+.pf-auth-otp input:not(:placeholder-shown) {background:#fffaf9}
+.pf-auth-resend {display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;font-size:12px;color:#8e7a81;margin:22px 0 0}
+.pf-auth-resend button {padding:4px 3px;color:#9c4e63;font-size:12px;font-weight:700;background:none;cursor:pointer}
+.pf-auth-resend button:disabled {color:#aa9596;cursor:default}
+.pf-auth-confirm-box {background:#fff9f6;border:1px solid #eddcd7;padding:27px 24px;border-radius:17px;text-align:center;display:grid;justify-items:center;gap:8px}
+.pf-auth-confirm-box h2 {font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:600;line-height:1.1;margin:8px 0 0}
+.pf-auth-confirm-box p {font-size:12px;line-height:1.8;color:#806f73;margin:0 0 12px}
+.pf-auth-confirm-sparkle {display:grid;place-items:center;width:53px;height:53px;border-radius:50%;background:#f4e4df;color:#99576b;font-size:26px}
+.pf-auth-welcome-icon {display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#f7e8e3;color:#a26c66;font-size:26px;margin:10px 0 20px}
+.pf-auth-signed-actions {display:grid;gap:17px;margin-top:30px}
+.pf-auth-text-button {background:transparent;border:0;font-size:12px;color:#9b5365;font-weight:700;cursor:pointer;text-align:center;padding:10px}
+.pf-auth-text-button:hover {text-decoration:underline}
+.pf-auth :is(button,a,input):focus-visible {outline:3px solid rgba(174,113,130,.55);outline-offset:3px}
+@keyframes pfAuthAppear {from{opacity:0;transform:translateY(14px) scale(.995)}to{opacity:1;transform:none}}
+@keyframes pfAuthFadeUp {from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pfAuthKenburn {from{transform:scale(1.035)}to{transform:scale(1.095) translateX(-1.5%)}}
+@media (max-width:930px) {
+  .pf-auth-shell {grid-template-columns:minmax(0,.78fr) minmax(0,1fr)}
+  .pf-auth-story {padding:31px;min-height:610px}
+  .pf-auth-story-copy h2 {font-size:46px}
+  .pf-auth-paper {padding:26px 32px 20px}
+  .pf-auth-form-area {padding:28px 0}
+  .pf-auth-title {font-size:51px}
+}
+@media (max-width:720px) {
+  .pf-auth {padding:0;display:block;min-height:100dvh;background:#fffaf8;overflow:visible}
+  .pf-auth-shell {display:flex;flex-direction:column;min-height:100dvh;min-height:100vh;box-shadow:none;border:0;border-radius:0}
+  .pf-auth-story {min-height:188px;height:188px;padding:23px 25px;flex:none}
+  .pf-auth-photo {background-position:center 54%}
+  .pf-auth-story-shade {background:linear-gradient(90deg,rgba(53,26,33,.65),rgba(53,26,33,.13) 72%),linear-gradient(0deg,rgba(54,26,32,.4),transparent)}
+  .pf-auth-story-brand {gap:7px}
+  .pf-auth-story-brand svg {width:26px;height:27px}
+  .pf-auth-story-brand strong {font-size:22px}
+  .pf-auth-story-brand small {font-size:6px}
+  .pf-auth-story-overline,.pf-auth-story-rule,.pf-auth-story-signature,.pf-auth-story-copy p {display:none}
+  .pf-auth-story-copy {margin-top:auto;max-width:265px}
+  .pf-auth-story-copy h2 {font-size:33px;line-height:1.03;margin:0}
+  .pf-auth-paper {flex:1;padding:17px 24px 18px}
+  .pf-auth-form-area {padding:26px 0 35px;max-width:440px}
+  .pf-auth-title {font-size:51px}
+  .pf-auth-heading {margin-bottom:24px}
+  .pf-auth-paper-foot {padding-bottom:6px}
+}
+@media (max-width:390px) {
+  .pf-auth-paper {padding:17px 18px 20px}
+  .pf-auth-story {height:167px;min-height:167px}
+  .pf-auth-story-copy h2 {font-size:30px}
+  .pf-auth-title {font-size:45px}
+  .pf-auth-otp {gap:5px}
+  .pf-auth-otp input {height:49px;font-size:24px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .pf-auth-shell,.pf-auth-story-copy,.pf-auth-photo {animation:none!important}
+  .pf-auth *, .pf-auth *::before,.pf-auth *::after {transition:none!important;scroll-behavior:auto!important}
+}
+
+
+/* PERFUMIA atelier auth refinement (Sign In / Register only).
+   The compact layout fits standard laptop viewports without document scrolling.
+   In unusually short / zoomed viewports, content can scroll rather than clip. */
+.pf-auth--login,
+.pf-auth--register {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(10px,1.8vh,22px);
+  overflow: hidden;
+}
+.pf-auth--login .pf-auth-shell,
+.pf-auth--register .pf-auth-shell {
+  width: min(1090px,100%);
+  height: min(702px,calc(100dvh - clamp(20px,3.6vh,44px)));
+  min-height: 0;
+  grid-template-columns: minmax(0,.92fr) minmax(0,1fr);
+  border-radius: 21px;
+}
+.pf-auth--login .pf-auth-story,
+.pf-auth--register .pf-auth-story {
+  min-height: 0;
+  padding: clamp(24px,3vh,31px) clamp(26px,3.2vw,43px);
+}
+.pf-auth--login .pf-auth-photo,
+.pf-auth--register .pf-auth-photo {
+  background-position: center center;
+  transform: scale(1.015);
+}
+.pf-auth--login .pf-auth-photo { background-image: url('/perfumia-auth-signin.webp'); }
+.pf-auth--register .pf-auth-photo { background-image: url('/perfumia-auth-register.webp'); }
+.pf-auth--login .pf-auth-story-shade,
+.pf-auth--register .pf-auth-story-shade {
+  background: linear-gradient(180deg,rgba(43,23,28,.48) 0%,rgba(43,23,28,.01) 35%,rgba(42,20,30,.01) 53%,rgba(56,23,35,.77) 100%);
+}
+.pf-auth--login .pf-auth-story-brand strong,
+.pf-auth--register .pf-auth-story-brand strong {font-size:clamp(24px,2.6vw,30px)}
+.pf-auth--login .pf-auth-story-brand svg,
+.pf-auth--register .pf-auth-story-brand svg {width:32px;height:35px}
+.pf-auth--login .pf-auth-story-copy,
+.pf-auth--register .pf-auth-story-copy { max-width:350px; }
+.pf-auth--login .pf-auth-story-copy h2,
+.pf-auth--register .pf-auth-story-copy h2 {
+  font-size: clamp(33px,3.1vw,44px);
+  line-height: 1.05;
+  margin: 8px 0 8px;
+}
+.pf-auth--login .pf-auth-story-copy p,
+.pf-auth--register .pf-auth-story-copy p {font-size:12px;line-height:1.55;max-width:300px}
+.pf-auth--login .pf-auth-story-rule,
+.pf-auth--register .pf-auth-story-rule {margin-top:12px}
+.pf-auth--login .pf-auth-story-signature,
+.pf-auth--register .pf-auth-story-signature {padding-top:9px;font-size:14px}
+.pf-auth--login .pf-auth-paper,
+.pf-auth--register .pf-auth-paper {padding:18px clamp(26px,3.7vw,48px) 13px;}
+.pf-auth--login .pf-auth-form-area,
+.pf-auth--register .pf-auth-form-area {max-width:425px;padding:10px 0 9px}
+.pf-auth--register .pf-auth-form-area {max-width:460px}
+.pf-auth--login .pf-auth-chapter,
+.pf-auth--register .pf-auth-chapter {margin-bottom:9px;font-size:9px}
+.pf-auth--login .pf-auth-heading,
+.pf-auth--register .pf-auth-heading {margin-bottom:15px}
+.pf-auth--login .pf-auth-title,
+.pf-auth--register .pf-auth-title {font-size:clamp(40px,3.5vw,51px);line-height:1.0;margin-bottom:5px}
+.pf-auth--register .pf-auth-title {font-size:clamp(38px,3.2vw,47px)}
+.pf-auth--login .pf-auth-subtitle,
+.pf-auth--register .pf-auth-subtitle {font-size:12px;line-height:1.5}
+.pf-auth--login .pf-auth-form,
+.pf-auth--register .pf-auth-form {gap:11px}
+.pf-auth--login .pf-auth-field>span,
+.pf-auth--register .pf-auth-field>span {margin-bottom:5px;font-size:11px}
+.pf-auth--login .pf-auth-field input,
+.pf-auth--register .pf-auth-field input {height:44px;font-size:13px;border-radius:10px}
+.pf-auth--login .pf-auth-submit,
+.pf-auth--register .pf-auth-submit {min-height:45px;border-radius:10px;margin-top:0}
+.pf-auth--register .pf-auth-strength {margin-top:-7px;gap:10px}
+.pf-auth--register .pf-auth-strength-bars {min-width:95px}
+.pf-auth--register .pf-auth-strength small {font-size:10px}
+.pf-auth--login .pf-auth-divider {margin:14px 0 12px}
+.pf-auth--login .pf-auth-switch,
+.pf-auth--register .pf-auth-switch {margin:12px 0 0;line-height:1.45}
+.pf-auth--login .pf-auth-guest,
+.pf-auth--register .pf-auth-guest {margin:9px 0 0;line-height:1.45}
+.pf-auth--login .pf-auth-paper-foot,
+.pf-auth--register .pf-auth-paper-foot {padding:5px 0 0;font-size:8px}
+.pf-auth--login .pf-auth-notice,
+.pf-auth--register .pf-auth-notice {padding:7px 10px;font-size:11px;line-height:1.45}
+
+/* Special compact sizing at ordinary short laptop heights. */
+@media (min-width:721px) and (max-height:740px) {
+  .pf-auth--login .pf-auth-paper,
+  .pf-auth--register .pf-auth-paper {padding-top:12px;padding-bottom:8px}
+  .pf-auth--login .pf-auth-form-area,
+  .pf-auth--register .pf-auth-form-area {padding:3px 0}
+  .pf-auth--login .pf-auth-heading,
+  .pf-auth--register .pf-auth-heading {margin-bottom:10px}
+  .pf-auth--login .pf-auth-title,
+  .pf-auth--register .pf-auth-title {font-size:40px}
+  .pf-auth--login .pf-auth-form,
+  .pf-auth--register .pf-auth-form {gap:8px}
+  .pf-auth--login .pf-auth-field input,
+  .pf-auth--register .pf-auth-field input {height:40px}
+  .pf-auth--login .pf-auth-submit,
+  .pf-auth--register .pf-auth-submit {min-height:42px}
+  .pf-auth--login .pf-auth-story-copy h2,
+  .pf-auth--register .pf-auth-story-copy h2 {font-size:37px}
+}
+
+/* Preserve accessibility in extreme zoom / very short desktop windows. */
+@media (min-width:721px) and (max-height:590px) {
+  .pf-auth--login,.pf-auth--register {height:auto;min-height:100dvh;overflow:visible}
+  .pf-auth--login .pf-auth-shell,.pf-auth--register .pf-auth-shell {height:auto;min-height:565px}
+}
+
+/* On tablets/phones, keep an editorial image banner, but let the form own
+   the screen. No clipped controls if the viewport or virtual keyboard is small. */
+@media (max-width:720px) {
+  .pf-auth--login,.pf-auth--register {
+    height:auto;min-height:100dvh;overflow:visible;padding:0;
+    display:block;background:#fffbf9;
+  }
+  .pf-auth--login .pf-auth-shell,.pf-auth--register .pf-auth-shell {
+    height:auto;min-height:100dvh;border-radius:0;display:flex;flex-direction:column;
+  }
+  .pf-auth--login .pf-auth-story {height:126px;min-height:126px;padding:15px 23px}
+  .pf-auth--register .pf-auth-story {height:106px;min-height:106px;padding:14px 23px}
+  .pf-auth--login .pf-auth-photo,.pf-auth--register .pf-auth-photo {background-position:center 51%}
+  .pf-auth--login .pf-auth-story-copy,.pf-auth--register .pf-auth-story-copy {display:none}
+  .pf-auth--login .pf-auth-story-signature,.pf-auth--register .pf-auth-story-signature {display:none}
+  .pf-auth--login .pf-auth-story-shade,.pf-auth--register .pf-auth-story-shade {
+    background:linear-gradient(90deg,rgba(56,24,38,.6),rgba(56,24,38,.03) 77%);
+  }
+  .pf-auth--login .pf-auth-paper,.pf-auth--register .pf-auth-paper {flex:1;padding:12px 22px 14px}
+  .pf-auth--login .pf-auth-paper-head,.pf-auth--register .pf-auth-paper-head {min-height:19px}
+  .pf-auth--login .pf-auth-form-area,.pf-auth--register .pf-auth-form-area {padding:8px 0 11px;max-width:450px}
+  .pf-auth--login .pf-auth-title,.pf-auth--register .pf-auth-title {font-size:42px}
+  .pf-auth--register .pf-auth-heading {margin-bottom:13px}
+  .pf-auth--login .pf-auth-paper-foot,.pf-auth--register .pf-auth-paper-foot {display:none}
+}
+@media (max-width:390px) {
+  .pf-auth--register .pf-auth-story {height:90px;min-height:90px}
+  .pf-auth--login .pf-auth-story {height:112px;min-height:112px}
+  .pf-auth--login .pf-auth-title,.pf-auth--register .pf-auth-title {font-size:39px}
+  .pf-auth--register .pf-auth-paper,.pf-auth--login .pf-auth-paper {padding-left:17px;padding-right:17px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .pf-auth--login .pf-auth-photo,.pf-auth--register .pf-auth-photo {transform:none;animation:none}
+}
+
+/* Remove the last few viewport pixels of mobile overflow on common phones. */
+@media (max-width:720px) {
+  .pf-auth--login .pf-auth-story {height:102px;min-height:102px}
+  .pf-auth--register .pf-auth-story {height:81px;min-height:81px}
+}
+@media (max-width:720px) and (max-height:730px) {
+  .pf-auth--register .pf-auth-story {height:51px;min-height:51px}
+  .pf-auth--register .pf-auth-heading {margin-bottom:9px}
+  .pf-auth--register .pf-auth-form {gap:7px}
+  .pf-auth--register .pf-auth-form-area {padding-top:5px;padding-bottom:6px}
+  .pf-auth--register .pf-auth-guest,
+  .pf-auth--register .pf-auth-switch {margin-top:6px}
+}
+@media (max-width:720px) {
+  .pf-auth--login .pf-auth-paper,
+  .pf-auth--register .pf-auth-paper {padding-top:8px;padding-bottom:9px}
+  .pf-auth--login .pf-auth-form-area,
+  .pf-auth--register .pf-auth-form-area {padding-top:3px;padding-bottom:5px}
+  .pf-auth--login .pf-auth-heading,
+  .pf-auth--register .pf-auth-heading {margin-bottom:10px}
+  .pf-auth--login .pf-auth-switch,
+  .pf-auth--register .pf-auth-switch {margin-top:8px}
+  .pf-auth--login .pf-auth-guest,
+  .pf-auth--register .pf-auth-guest {margin-top:6px}
+}
+
+/* Fade the entire auth card in place: entrance motion must not create a scrollbar. */
+@keyframes pfAuthFadeOnly {from{opacity:0}to{opacity:1}}
+.pf-auth--login .pf-auth-shell,
+.pf-auth--register .pf-auth-shell {animation:pfAuthFadeOnly .45s ease both}
+
+/* October 2026: balanced sign-in / registration composition.
+   One clear heading per screen (no decorative page numbers), and contextual
+   account choices in the space that actually belongs to the form. */
+.pf-auth--login .pf-auth-mini-kicker,
+.pf-auth--register .pf-auth-mini-kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  letter-spacing: .19em;
+  margin-bottom: 11px;
+}
+.pf-auth--login .pf-auth-mini-kicker::before,
+.pf-auth--register .pf-auth-mini-kicker::before {
+  content: '';
+  width: 27px;
+  height: 1px;
+  flex: none;
+  background: #ca9391;
+}
+.pf-auth-label-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+.pf-auth-label-line label {
+  color: #5c434b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+.pf-auth-label-line a {
+  color: #9c5364;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pf-auth-label-line a:hover {text-decoration: underline; text-underline-offset: 3px}
+.pf-auth-account-options {
+  display: grid;
+  justify-items: stretch;
+  gap: 10px;
+  background: linear-gradient(135deg, #fffbf9, #fbf1ef);
+  border: 1px solid #efdfda;
+  border-radius: 16px;
+  padding: 17px 20px 14px;
+  margin-top: 25px;
+}
+.pf-auth-account-topline {
+  color: #9e7375;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+.pf-auth-account-sparkle {font-size: 18px;line-height: 1;color: #b27d65}
+.pf-auth-secondary-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  height: 43px;
+  padding: 0 16px;
+  border: 1px solid #d7aeab;
+  border-radius: 10px;
+  color: #874858;
+  background: rgba(255,255,255,.86);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color .2s, transform .2s, border-color .2s;
+}
+.pf-auth-secondary-action:hover {background:#fff;border-color:#b77880;transform:translateY(-1px)}
+.pf-auth-secondary-action span {font-size:16px}
+.pf-auth--login .pf-auth-account-options .pf-auth-guest {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #846e73;
+}
+.pf-auth-email-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbf2ef;
+  color: #836d71;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  margin: 13px 0 0;
+}
+.pf-auth-email-tip span {color:#9f6170;font-size:17px;line-height:1}
+@media (min-width:721px) {
+  .pf-auth--login .pf-auth-form-area {max-width: 425px; padding: 20px 0 22px;}
+  .pf-auth--login .pf-auth-heading {margin-bottom: 24px;}
+  .pf-auth--login .pf-auth-title {font-size: clamp(47px, 3.8vw, 55px); margin-bottom: 9px;}
+  .pf-auth--login .pf-auth-subtitle {font-size: 13px;line-height: 1.7;max-width: 365px;}
+  .pf-auth--login .pf-auth-form {gap: 18px;}
+  .pf-auth--login .pf-auth-field input {height: 49px;}
+  .pf-auth--login .pf-auth-submit {min-height: 49px;}
+  .pf-auth--register .pf-auth-form-area {padding: 13px 0 17px;}
+  .pf-auth--register .pf-auth-heading {margin-bottom: 20px;}
+  .pf-auth--register .pf-auth-subtitle {font-size: 12px;line-height: 1.7;}
+  .pf-auth--register .pf-auth-form {gap: 12px;}
+  .pf-auth--register .pf-auth-switch {margin-top: 16px;}
+  .pf-auth--register .pf-auth-email-tip {margin-top: 12px;}
+}
+@media (min-width:721px) and (max-height:750px) {
+  .pf-auth--login .pf-auth-form-area {padding: 5px 0;}
+  .pf-auth--login .pf-auth-heading {margin-bottom: 16px;}
+  .pf-auth--login .pf-auth-title {font-size: 46px;}
+  .pf-auth--login .pf-auth-form {gap: 11px;}
+  .pf-auth--login .pf-auth-field input {height: 43px;}
+  .pf-auth--login .pf-auth-submit {min-height: 44px;}
+  .pf-auth--login .pf-auth-account-options {margin-top: 15px;padding: 12px 15px;gap: 7px;}
+  .pf-auth--register .pf-auth-heading {margin-bottom: 12px;}
+  .pf-auth--register .pf-auth-form {gap: 8px;}
+  .pf-auth--register .pf-auth-email-tip {margin-top: 8px;padding: 7px 10px;}
+}
+@media (max-width:720px) {
+  .pf-auth--login .pf-auth-mini-kicker,
+  .pf-auth--register .pf-auth-mini-kicker {font-size: 9px;margin-bottom: 5px;}
+  .pf-auth--login .pf-auth-form-area,
+  .pf-auth--register .pf-auth-form-area {padding-top: 7px;padding-bottom: 10px;}
+  .pf-auth--login .pf-auth-heading {margin-bottom: 18px;}
+  .pf-auth--login .pf-auth-title {font-size: 44px;}
+  .pf-auth--login .pf-auth-form {gap: 13px;}
+  .pf-auth--login .pf-auth-account-options {margin-top: 16px;padding: 12px 14px;gap: 8px;}
+  .pf-auth--login .pf-auth-secondary-action {height: 40px;}
+  .pf-auth--register .pf-auth-heading {margin-bottom: 13px;}
+  .pf-auth--register .pf-auth-email-tip {margin-top: 9px;padding: 8px 10px;}
+}
+@media (max-width:390px) {
+  .pf-auth--login .pf-auth-title {font-size: 40px;}
+  .pf-auth--login .pf-auth-heading {margin-bottom: 11px;}
+  .pf-auth--login .pf-auth-form {gap: 10px;}
+  .pf-auth--login .pf-auth-account-options {margin-top: 12px;}
+  .pf-auth--register .pf-auth-email-tip {font-size: 10px;}
+}
+
+/* Explicitly center the two-column card inside wide desktop viewports. */
+@media (min-width:721px) {
+  .pf-auth--login,
+  .pf-auth--register {display:grid;grid-template-columns: minmax(0, 1fr);justify-items:center;}
+}
+/* On roomy phones, let the form follow the back link naturally instead of
+   leaving a large empty band above its heading. */
+@media (max-width:720px) and (min-height:780px) {
+  .pf-auth--login .pf-auth-form-area,
+  .pf-auth--register .pf-auth-form-area {margin: 18px auto auto;}
+}
+
+/* Email verification and password recovery: same visual rhythm as Sign In/Register. */
+.pf-auth--verify,.pf-auth--forgot,.pf-auth--reset {
+  min-height:100dvh;padding:clamp(12px,1.8vh,24px);
+  overflow:visible;
+}
+.pf-auth--verify .pf-auth-shell,.pf-auth--forgot .pf-auth-shell,.pf-auth--reset .pf-auth-shell {
+  width:min(1090px,100%);min-height:min(690px,calc(100dvh - 32px));
+  grid-template-columns:minmax(0,.92fr) minmax(0,1fr);
+  border-radius:22px;
+}
+.pf-auth--verify .pf-auth-photo,.pf-auth--forgot .pf-auth-photo,.pf-auth--reset .pf-auth-photo {background-image:url('/perfumia-auth-signin.webp');background-position:center}
+.pf-auth--verify .pf-auth-story-shade,.pf-auth--forgot .pf-auth-story-shade,.pf-auth--reset .pf-auth-story-shade {background:linear-gradient(180deg,rgba(43,23,28,.48),rgba(43,23,28,.04) 43%,rgba(56,23,35,.81))}
+.pf-auth--verify .pf-auth-story,.pf-auth--forgot .pf-auth-story,.pf-auth--reset .pf-auth-story {min-height:0;padding:clamp(24px,3vh,35px) clamp(27px,3.2vw,43px)}
+.pf-auth--verify .pf-auth-story-copy h2,.pf-auth--forgot .pf-auth-story-copy h2,.pf-auth--reset .pf-auth-story-copy h2 {font-size:clamp(33px,3.2vw,46px);line-height:1.03}
+.pf-auth--verify .pf-auth-paper,.pf-auth--forgot .pf-auth-paper,.pf-auth--reset .pf-auth-paper {padding:19px clamp(25px,3.5vw,47px) 14px}
+.pf-auth--verify .pf-auth-form-area,.pf-auth--forgot .pf-auth-form-area,.pf-auth--reset .pf-auth-form-area {max-width:450px;padding:15px 0}
+.pf-auth--verify .pf-auth-title,.pf-auth--forgot .pf-auth-title,.pf-auth--reset .pf-auth-title {font-size:clamp(42px,3.6vw,54px);line-height:1.02}
+.pf-auth--verify .pf-auth-heading,.pf-auth--forgot .pf-auth-heading,.pf-auth--reset .pf-auth-heading {margin-bottom:20px}
+.pf-auth--verify .pf-auth-chapter,.pf-auth--forgot .pf-auth-chapter,.pf-auth--reset .pf-auth-chapter {margin-bottom:11px}
+.pf-auth--verify .pf-auth-subtitle,.pf-auth--forgot .pf-auth-subtitle,.pf-auth--reset .pf-auth-subtitle {font-size:12px;line-height:1.65}
+.pf-auth--verify .pf-auth-mail-emblem {width:49px;height:49px;margin:7px 0 14px;border-radius:15px}
+.pf-auth--verify .pf-auth-mail-emblem svg {width:29px;height:29px}
+.pf-auth--verify .pf-auth-form,.pf-auth--forgot .pf-auth-form,.pf-auth--reset .pf-auth-form {gap:12px}
+.pf-auth--verify .pf-auth-otp {gap:7px}
+.pf-auth--verify .pf-auth-otp input {height:50px;font:600 24px 'DM Sans',sans-serif;min-width:0}
+.pf-auth--verify .pf-auth-resend {margin-top:13px}
+.pf-auth--verify .pf-auth-guest {margin-top:12px}
+.pf-auth--verify .pf-auth-submit,.pf-auth--forgot .pf-auth-submit,.pf-auth--reset .pf-auth-submit {min-height:47px}
+.pf-auth--forgot .pf-auth-confirm-box,.pf-auth--reset .pf-auth-confirm-box {padding:22px 20px}
+@media (min-width:721px) and (max-height:760px) {
+  .pf-auth--verify .pf-auth-shell,.pf-auth--forgot .pf-auth-shell,.pf-auth--reset .pf-auth-shell {min-height:calc(100dvh - 25px)}
+  .pf-auth--verify .pf-auth-form-area,.pf-auth--forgot .pf-auth-form-area,.pf-auth--reset .pf-auth-form-area {padding:6px 0}
+  .pf-auth--verify .pf-auth-heading,.pf-auth--forgot .pf-auth-heading,.pf-auth--reset .pf-auth-heading {margin-bottom:12px}
+  .pf-auth--verify .pf-auth-title,.pf-auth--forgot .pf-auth-title,.pf-auth--reset .pf-auth-title {font-size:42px}
+  .pf-auth--verify .pf-auth-mail-emblem {margin-bottom:8px}
+  .pf-auth--verify .pf-auth-code-group {margin:0}
+}
+@media (max-width:720px) {
+  .pf-auth--verify,.pf-auth--forgot,.pf-auth--reset {padding:0;display:block;background:#fffaf8}
+  .pf-auth--verify .pf-auth-shell,.pf-auth--forgot .pf-auth-shell,.pf-auth--reset .pf-auth-shell {display:flex;flex-direction:column;min-height:100dvh;border:0;border-radius:0}
+  .pf-auth--verify .pf-auth-story,.pf-auth--forgot .pf-auth-story,.pf-auth--reset .pf-auth-story {height:112px;min-height:112px;padding:17px 24px;flex:none}
+  .pf-auth--verify .pf-auth-story-copy,.pf-auth--forgot .pf-auth-story-copy,.pf-auth--reset .pf-auth-story-copy {display:none}
+  .pf-auth--verify .pf-auth-story-signature,.pf-auth--forgot .pf-auth-story-signature,.pf-auth--reset .pf-auth-story-signature {display:none}
+  .pf-auth--verify .pf-auth-paper,.pf-auth--forgot .pf-auth-paper,.pf-auth--reset .pf-auth-paper {padding:12px 22px 18px;flex:1}
+  .pf-auth--verify .pf-auth-form-area,.pf-auth--forgot .pf-auth-form-area,.pf-auth--reset .pf-auth-form-area {padding:13px 0;max-width:440px}
+  .pf-auth--verify .pf-auth-title,.pf-auth--forgot .pf-auth-title,.pf-auth--reset .pf-auth-title {font-size:45px}
+  .pf-auth--verify .pf-auth-otp input {height:47px;font-size:20px}
+  .pf-auth--verify .pf-auth-paper-foot,.pf-auth--forgot .pf-auth-paper-foot,.pf-auth--reset .pf-auth-paper-foot {display:none}
+}
+@media (max-width:390px) {
+  .pf-auth--verify .pf-auth-story,.pf-auth--forgot .pf-auth-story,.pf-auth--reset .pf-auth-story {height:85px;min-height:85px}
+  .pf-auth--verify .pf-auth-paper,.pf-auth--forgot .pf-auth-paper,.pf-auth--reset .pf-auth-paper {padding-left:17px;padding-right:17px}
+  .pf-auth--verify .pf-auth-title,.pf-auth--forgot .pf-auth-title,.pf-auth--reset .pf-auth-title {font-size:41px}
+  .pf-auth--verify .pf-auth-otp {gap:5px}
+}

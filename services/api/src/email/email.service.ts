@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 
 import * as nodemailer from 'nodemailer';
@@ -67,6 +68,61 @@ export class EmailService {
   constructor(
     private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * Security emails MUST go out even when marketing/notification emails are
+   * disabled or the user has opted out. Never log secrets or raw OTP values.
+   */
+  async sendAuthEmail(input: {
+    to: string;
+    subject: string;
+    purpose: 'signup' | 'recovery';
+    code?: string;
+    resetUrl?: string;
+  }): Promise<void> {
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD ||
+        !process.env.EMAIL_FROM_ADDRESS) {
+      this.logger.error('Authentication email cannot be sent: SMTP configuration missing');
+      throw new ServiceUnavailableException('Email delivery is not configured. Please contact support.');
+    }
+    const escape = (value: string) => value.replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
+    const otp = input.purpose === 'signup' ? input.code : undefined;
+    if (input.purpose === 'signup' && (!otp || !/^\d{6,10}$/.test(otp))) {
+      throw new ServiceUnavailableException('Unable to prepare your verification email.');
+    }
+    if (input.purpose === 'recovery' && !input.resetUrl) {
+      throw new ServiceUnavailableException('Unable to prepare the recovery email.');
+    }
+    const content = input.purpose === 'signup'
+      ? `<p>Welcome to PERFUMIA. Your email confirmation code is:</p>
+         <p style="font-size:32px;letter-spacing:7px;font-weight:bold;color:#904860">${escape(otp!)}</p>
+         <p>Enter this code on the verification screen. Do not share it with anyone.</p>`
+      : `<p>We received a request to reset your PERFUMIA password.</p>
+         <p><a href="${escape(input.resetUrl!)}" style="display:inline-block;background:#904860;color:white;padding:13px 22px;border-radius:9px;text-decoration:none">Reset my password</a></p>
+         <p>If you did not request this, you can ignore this message.</p>`;
+    const html = `<!DOCTYPE html><html><body style="margin:0;background:#faf4f1;padding:30px;font-family:Arial,sans-serif;color:#392a30">
+      <main style="max-width:520px;margin:auto;background:#fff;border:1px solid #ecdcd5;border-radius:18px;padding:30px">
+      <h1 style="font-family:Georgia,serif;color:#a46c5a;letter-spacing:4px">PERFUMIA</h1>
+      <h2 style="font-family:Georgia,serif;font-size:27px">${input.purpose === 'signup' ? 'A little note for you' : 'A fresh beginning'}</h2>
+      ${content}<p style="color:#8d8081;font-size:12px;margin-top:32px">Thoughtfully yours · PERFUMIA</p></main></body></html>`;
+    const text = input.purpose === 'signup'
+      ? `PERFUMIA verification code: ${otp}\nDo not share this code.`
+      : `Reset your PERFUMIA password: ${input.resetUrl}\nIf you did not request this, ignore this email.`;
+    try {
+      await this.getTransporter().sendMail({
+        from: { name: this.fromName(), address: this.fromAddress() },
+        to: input.to, subject: input.subject, html, text,
+      });
+    } catch (error) {
+      // Log actionable SMTP metadata, NOT passwords, verification codes or recipient addresses.
+      // The previous implementation logged only "Error", concealing the actual SMTP failure.
+      this.logger.error(
+        `Authentication SMTP delivery failed (${input.purpose}): ${this.smtpErrorSummary(error)}`,
+      );
+      throw new ServiceUnavailableException('Unable to send email right now. Please try again later.');
+    }
+  }
 
   /**
    * Delivers a transactional email for a stored PERFUMIA notification.
@@ -370,31 +426,66 @@ export class EmailService {
       return this.transporter;
     }
 
-    this.transporter =
-      nodemailer.createTransport({
-        host:
-          process.env.SMTP_HOST!,
-        port:
-          Number(
-            process.env.SMTP_PORT,
-          ),
-        secure:
-          this.booleanEnv(
-            process.env.SMTP_SECURE,
-            true,
-          ),
-        auth: {
-          user:
-            process.env.SMTP_USER!,
-          pass:
-            process.env.SMTP_PASSWORD!,
-        },
-        pool: true,
-        maxConnections: 3,
-        maxMessages: 100,
-      });
+    const host = (process.env.SMTP_HOST ?? '').trim();
+    const secure = this.booleanEnv(process.env.SMTP_SECURE, true);
+    const port = Number(process.env.SMTP_PORT || (secure ? 465 : 587));
+    if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new ServiceUnavailableException('SMTP host or port is invalid.');
+    }
+    if ((port === 465 && !secure) || (port === 587 && secure)) {
+      throw new ServiceUnavailableException(
+        'SMTP_SECURE must be true for port 465 and false for port 587.',
+      );
+    }
+
+    // Google issues App Passwords in groups of four characters. Remove display
+    // spaces ONLY for Gmail; other SMTP providers can have spaces in secrets.
+    const pass = host.toLowerCase() === 'smtp.gmail.com'
+      ? (process.env.SMTP_PASSWORD ?? '').replace(/\s+/g, '')
+      : process.env.SMTP_PASSWORD!;
+    this.transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      requireTLS: port === 587,
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
+      auth: { user: (process.env.SMTP_USER ?? '').trim(), pass },
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 100,
+    });
 
     return this.transporter;
+  }
+
+  /**
+   * Helpful server-side SMTP diagnostics without ever logging email content,
+   * recipient addresses, passwords, OAuth tokens, or raw SMTP responses.
+   */
+  private smtpErrorSummary(error: unknown): string {
+    const e = error as {
+      code?: string;
+      command?: string;
+      responseCode?: number;
+      errno?: number;
+    } | null;
+    const code = typeof e?.code === 'string' ? e.code : 'UNKNOWN';
+    const command = typeof e?.command === 'string' ? e.command : 'unknown';
+    const status = typeof e?.responseCode === 'number' ? String(e.responseCode) : 'unknown';
+    const host = (process.env.SMTP_HOST || 'unset').trim();
+    const port = process.env.SMTP_PORT || (this.booleanEnv(process.env.SMTP_SECURE, true) ? '465' : '587');
+    const meaning = code === 'EAUTH' || status === '535' || status === '534'
+      ? 'SMTP authentication rejected: check username and app password'
+      : code === 'ECONNECTION' || code === 'ETIMEDOUT' || code === 'ESOCKET'
+        ? 'Cannot connect to SMTP server: check host/port/TLS, internet, and firewall'
+        : code === 'EDNS' || code === 'ENOTFOUND'
+          ? 'Cannot resolve SMTP hostname: check DNS and SMTP_HOST'
+          : status === '550' || status === '553'
+            ? 'Sender/recipient or domain rejected: check verified sender and provider policy'
+            : 'Run npm run smtp:check (or node scripts/check-smtp.cjs) for connection diagnostics';
+    return `code=${code}, smtpCommand=${command}, responseCode=${status}, host=${host}, port=${port}; ${meaning}`;
   }
 
   /**

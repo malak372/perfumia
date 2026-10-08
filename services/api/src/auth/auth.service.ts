@@ -3,10 +3,12 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import { ConfigService } from '@nestjs/config';
+import { EmailService } from '../email/email.service.js';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
@@ -40,201 +42,81 @@ export class AuthService {
     private readonly guestClaim: GuestClaimService,
 
     private readonly config: ConfigService,
+    private readonly email: EmailService,
   ) {}
 
-  /**
-   * Creates a Supabase Auth account and matching PERFUMIA user profile.
-   */
-  async register(
-    dto: RegisterDto,
-  ) {
-    const email =
-      dto.email
-        .trim()
-        .toLowerCase();
-
-    const client =
-      this.supabase.createPublicClient();
-
-    /*
-     * Avoid calling signUp repeatedly
-     * for a profile we already know.
-     */
-    const existingProfile =
-      await this.prisma.db.orm.public.User.first({
-        email,
-      });
-
+  /** Supabase issues the OTP; PERFUMIA sends it using its own SMTP transport. */
+  async register(dto: RegisterDto) {
+    const email = dto.email.trim().toLowerCase();
+    const existingProfile = await this.prisma.db.orm.public.User.first({ email });
     if (existingProfile) {
-      if (
-        existingProfile.deletedAt
-      ) {
-        throw new BadRequestException(
-          'Unable to register this account',
-        );
+      if (existingProfile.deletedAt) {
+        throw new BadRequestException('Unable to register this account');
       }
-
-      const {
-        data:
-          existingAuthData,
-        error:
-          existingAuthError,
-      } =
-        await this.supabase.adminClient.auth.admin
-          .getUserById(
-            existingProfile.id,
-          );
-
-      if (
-        !existingAuthError &&
-        existingAuthData.user
-          ?.email_confirmed_at
-      ) {
-        throw new ConflictException(
-          'Account already exists. Please sign in.',
-        );
+      const { data } = await this.supabase.adminClient.auth.admin.getUserById(existingProfile.id);
+      if (data.user?.email_confirmed_at) {
+        throw new ConflictException('Account already exists. Please sign in.');
       }
-
-      /*
-       * Existing but not verified:
-       * resend the signup code.
-       */
-      const {
-        error:
-          resendError,
-      } =
-        await client.auth.resend({
-          type: 'signup',
-          email,
-        });
-
-      if (resendError) {
-        throw new BadRequestException(
-          resendError.message,
-        );
-      }
-
-      await this.prisma.db.orm.public.User
-        .where({
-          id:
-            existingProfile.id,
-        })
-        .update({
-          name:
-            dto.name,
-        });
-
+      // Never overwrite an existing user's password or personal data here.
+      await this.sendSignupOtp(email, 'magiclink');
       return {
-        user: {
-          ...existingProfile,
-          name:
-            dto.name,
-        },
-
+        user: existingProfile,
         accessToken: null,
         refreshToken: null,
-
-        emailConfirmationRequired:
-          true,
-
-        message:
-          'Verification code sent.',
+        emailConfirmationRequired: true,
+        message: 'Verification code sent.',
       };
     }
 
-    const {
-      data,
-      error,
-    } =
-      await client.auth.signUp({
-        email,
-        password:
-          dto.password,
-
-        options: {
-          data: {
-            name:
-              dto.name,
-          },
-        },
-      });
-
-    if (
-      error ||
-      !data.user
-    ) {
-      throw new BadRequestException(
-        error?.message ??
-          'Unable to create user',
-      );
+    // generateLink does NOT send via Supabase SMTP. It creates the auth account
+    // and gives us the OTP to deliver with our own Nodemailer transporter.
+    const { data, error } = await this.supabase.adminClient.auth.admin.generateLink({
+      type: 'signup',
+      email,
+      password: dto.password,
+      options: { data: { name: dto.name } },
+    });
+    if (error || !data.user || !data.properties?.email_otp) {
+      throw new BadRequestException('Could not prepare account verification. Please try again.');
     }
 
-    const profile =
-      await this.prisma.db.orm.public.User.create({
-        id:
-          data.user.id,
-
-        email,
-
-        name:
-          dto.name,
-
-        role:
-          'USER',
-      });
-
-    /*
-     * Normally when email confirmation
-     * is enabled, session will be null.
-     *
-     * This branch also supports development
-     * environments where confirmations
-     * may temporarily be disabled.
-     */
-    let guestHistoryLinked:
-      | {
-          ordersLinked: number;
-          paymentsLinked: number;
-          preferencesLinked: number;
-        }
-      | null = null;
-
-    if (
-      data.session &&
-      data.user.email_confirmed_at
-    ) {
-      guestHistoryLinked =
-        await this.guestClaim
-          .claimByVerifiedEmail(
-            profile.id,
-            email,
-          );
-    }
-
+    const profile = await this.prisma.db.orm.public.User.create({
+      id: data.user.id,
+      email,
+      name: dto.name,
+      role: 'USER',
+    });
+    // A delivery failure is returned to the client. The unverified user can
+    // request a new OTP via /auth/resend-verification; do not auto-confirm.
+    await this.email.sendAuthEmail({
+      to: email,
+      subject: 'Your PERFUMIA verification code',
+      code: data.properties.email_otp,
+      purpose: 'signup',
+    });
     return {
-      user:
-        profile,
-
-      accessToken:
-        data.session
-          ?.access_token ??
-        null,
-
-      refreshToken:
-        data.session
-          ?.refresh_token ??
-        null,
-
-      emailConfirmationRequired:
-        !data.session,
-
-      guestHistoryLinked,
-
-      message:
-        data.session
-          ? 'Registration completed.'
-          : 'Registration created. Check your email for the verification code.',
+      user: profile,
+      accessToken: null,
+      refreshToken: null,
+      emailConfirmationRequired: true,
+      message: 'Verification code sent.',
     };
+  }
+
+  private async sendSignupOtp(email: string, type: 'magiclink') {
+    const { data, error } = await this.supabase.adminClient.auth.admin.generateLink({
+      type,
+      email,
+    });
+    if (error || !data.properties?.email_otp) {
+      throw new ServiceUnavailableException('Unable to generate a verification code right now.');
+    }
+    await this.email.sendAuthEmail({
+      to: email,
+      subject: 'Your PERFUMIA verification code',
+      code: data.properties.email_otp,
+      purpose: 'signup',
+    });
   }
 
   /**
@@ -353,66 +235,20 @@ export class AuthService {
     };
   }
 
-  /**
-   * Requests a replacement signup verification code from Supabase.
-   */
-  async resendVerification(
-    dto: ResendVerificationDto,
-  ) {
-    const email =
-      dto.email
-        .trim()
-        .toLowerCase();
-
-    const profile =
-      await this.prisma.db.orm.public.User.first({
-        email,
-      });
-
-    if (profile) {
-      const {
-        data,
-      } =
-        await this.supabase.adminClient.auth.admin
-          .getUserById(
-            profile.id,
-          );
-
-      if (
-        data.user
-          ?.email_confirmed_at
-      ) {
-        throw new BadRequestException(
-          'Email is already verified',
-        );
-      }
+  /** Sends another OTP using NestJS SMTP; never Supabase email delivery. */
+  async resendVerification(dto: ResendVerificationDto) {
+    const email = dto.email.trim().toLowerCase();
+    const profile = await this.prisma.db.orm.public.User.first({ email });
+    // Do not generate new accounts from resend or disclose account existence.
+    if (!profile || profile.deletedAt) {
+      return { success: true, message: 'If verification is pending, a new code will be sent.' };
     }
-
-    const client =
-      this.supabase.createPublicClient();
-
-    const {
-      error,
-    } =
-      await client.auth.resend({
-        type:
-          'signup',
-
-        email,
-      });
-
-    if (error) {
-      throw new BadRequestException(
-        error.message,
-      );
+    const { data } = await this.supabase.adminClient.auth.admin.getUserById(profile.id);
+    if (data.user?.email_confirmed_at) {
+      return { success: true, message: 'If verification is pending, a new code will be sent.' };
     }
-
-    return {
-      success: true,
-
-      message:
-        'Verification code sent.',
-    };
+    await this.sendSignupOtp(email, 'magiclink');
+    return { success: true, message: 'If verification is pending, a new code will be sent.' };
   }
 
   /**
@@ -632,107 +468,56 @@ export class AuthService {
     };
   }
 
-  /**
-   * Requests a Supabase password-recovery email without disclosing account existence.
-   */
-  async forgotPassword(
-    dto: ForgotPasswordDto,
-  ) {
-    const email =
-      dto.email
-        .trim()
-        .toLowerCase();
+  /** Generates a single-use recovery token; backend delivers the email. */
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const email = dto.email.trim().toLowerCase();
+    const message = 'If an account exists for this email, recovery instructions have been sent.';
+    const profile = await this.prisma.db.orm.public.User.first({ email });
+    if (!profile || profile.deletedAt) return { success: true, message };
 
-    const client =
-      this.supabase.createPublicClient();
-
-    const redirectTo =
-      this.config.get<string>(
-        'PASSWORD_RESET_REDIRECT_URL',
-      );
-
-    const { error } =
-      await client.auth.resetPasswordForEmail(
-        email,
-        redirectTo
-          ? { redirectTo }
-          : {},
-      );
-
-    if (error) {
-      throw new BadRequestException(
-        'Unable to process password reset request',
-      );
+    const { data, error } = await this.supabase.adminClient.auth.admin.generateLink({
+      type: 'recovery', email,
+    });
+    if (error || !data.properties?.hashed_token) {
+      throw new ServiceUnavailableException('Password recovery is temporarily unavailable.');
     }
-
-    return {
-      success: true,
-      message:
-        'If an account exists for this email, password reset instructions have been sent.',
-    };
+    // The secret stays in the URL fragment: browsers do not send fragments to HTTP servers.
+    const base = (this.config.get<string>('PASSWORD_RESET_REDIRECT_URL') ||
+      'http://localhost:5173/reset-password').split('#')[0].split('?')[0];
+    const resetUrl = `${base}#type=recovery&token_hash=${encodeURIComponent(data.properties.hashed_token)}`;
+    await this.email.sendAuthEmail({
+      to: email,
+      subject: 'Reset your PERFUMIA password',
+      purpose: 'recovery',
+      resetUrl,
+    });
+    return { success: true, message };
   }
 
-  /**
-   * Validates a recovery token and updates the account password.
-   */
-  async resetPassword(
-    dto: ResetPasswordDto,
-  ) {
-    const authUser =
-      await this.supabase.verifyAccessToken(
-        dto.accessToken,
-      );
-
-    if (!this.isRecoveryToken(dto.accessToken)) {
-      throw new UnauthorizedException(
-        'Invalid or expired recovery session',
-      );
+  /** Consumes a recovery token once before updating the Supabase Auth password. */
+  async resetPassword(dto: ResetPasswordDto) {
+    const client = this.supabase.createPublicClient();
+    const { data, error } = await client.auth.verifyOtp({
+      token_hash: dto.tokenHash,
+      type: 'recovery',
+    });
+    if (error || !data.user || !data.session) {
+      throw new UnauthorizedException('Invalid or expired recovery link. Request a new one.');
     }
-
-    const profile =
-      await this.prisma.db.orm.public.User.first({
-        id: authUser.id,
-      });
-
+    const profile = await this.prisma.db.orm.public.User.first({ id: data.user.id });
     if (!profile || profile.deletedAt) {
-      throw new UnauthorizedException(
-        'Invalid or expired recovery session',
-      );
+      throw new UnauthorizedException('Invalid recovery link.');
     }
-
-    const { error } =
-      await this.supabase.adminClient.auth.admin
-        .updateUserById(
-          authUser.id,
-          {
-            password: dto.newPassword,
-          },
-        );
-
-    if (error) {
-      throw new BadRequestException(
-        error.message,
-      );
+    const update = await this.supabase.adminClient.auth.admin.updateUserById(data.user.id, {
+      password: dto.newPassword,
+    });
+    if (update.error) {
+      throw new BadRequestException('Unable to update your password. Request a new reset link.');
     }
-
     await this.authLock.reset(profile.id);
-
-    /*
-     * Revoke refresh tokens after a recovery reset.
-     * Existing access tokens naturally expire according
-     * to the Supabase JWT expiry configuration.
-     */
-    await this.supabase.adminClient.auth.admin
-      .signOut(
-        dto.accessToken,
-        'global',
-      );
-
-    return {
-      success: true,
-      message:
-        'Password reset successfully. Please sign in again.',
-    };
+    // Global sign-out revokes refresh tokens; access tokens expire normally.
+    await this.supabase.adminClient.auth.admin.signOut(data.session.access_token, 'global');
+    return { success: true, message: 'Password reset. Please sign in again.' };
   }
 
   /**
@@ -836,39 +621,5 @@ export class AuthService {
     };
   }
 
-
-  /**
-   * Checks whether an access token represents a password-recovery session.
-   */
-  private isRecoveryToken(
-    token: string,
-  ) {
-    try {
-      const payloadPart =
-        token.split('.')[1];
-
-      if (!payloadPart) {
-        return false;
-      }
-
-      const payload = JSON.parse(
-        Buffer.from(
-          payloadPart,
-          'base64url',
-        ).toString('utf8'),
-      ) as {
-        amr?: Array<{
-          method?: string;
-        }>;
-      };
-
-      return (payload.amr ?? []).some(
-        (method) =>
-          method.method === 'recovery',
-      );
-    } catch {
-      return false;
-    }
-  }
 
 }
