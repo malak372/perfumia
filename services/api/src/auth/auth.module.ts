@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 
 import { AuthController } from './auth.controller.js';
+import { EmailModule } from '../email/email.module.js';
 
 import { AuthService } from './auth.service.js';
 import { AuthLockService } from './auth-lock.service.js';
@@ -14,6 +15,7 @@ import { GuestClaimService } from './guest-claim.service.js';
  * @author Malak
  */
 @Module({
+  imports: [EmailModule],
   controllers: [
     AuthController,
   ],

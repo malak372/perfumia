@@ -1,0 +1,90 @@
+/* PERFUMIA · Luxury, accessible gift concierge. Scoped to the finder overlay. */
+.finder-premium{font-family:'DM Sans',Arial,sans-serif;color:#422e33;isolation:isolate}
+.finder-premium .finder-backdrop{background:linear-gradient(90deg,rgba(59,29,40,.88),rgba(73,40,51,.62));backdrop-filter:blur(11px)}
+.finder-premium .finder-editorial{position:absolute;left:clamp(20px,5vw,88px);top:50%;transform:translateY(-50%);max-width:min(430px,calc(100vw - 840px));color:#fff4f0;pointer-events:none}
+.finder-premium .finder-editorial-kicker{display:block;font-size:10px;font-weight:700;letter-spacing:.26em;color:#e7bdad}
+.finder-premium .finder-editorial h2{font:400 clamp(35px,4vw,62px)/1.13 'DM Serif Display',Georgia,serif;letter-spacing:-.025em;margin:24px 0 18px;color:#fff5f1}
+.finder-premium .finder-editorial h2 em{color:#f2baa9;font-style:italic}
+.finder-premium .finder-editorial p{font-size:14px;line-height:1.85;color:#e1d1d1;max-width:365px}
+.finder-premium .finder-editorial-badges{display:flex;gap:9px;flex-wrap:wrap;margin-top:35px}
+.finder-premium .finder-editorial-badges span{font-size:10px;letter-spacing:.02em;border:1px solid rgba(255,231,224,.23);border-radius:20px;padding:9px 12px;color:#f1ded9}
+.finder-premium .finder-panel{width:min(760px,59vw);height:100dvh;max-height:100dvh;background:#fffcfa;box-shadow:-30px 0 90px rgba(28,11,20,.24);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.finder-premium .finder-topbar{height:80px;padding:0 clamp(24px,4vw,48px);border-color:#f0e2dc;background:#fffcfa;position:sticky;top:0;z-index:4}
+.finder-premium .finder-logo{height:40px;width:40px;background:#fff7f3;border-color:#d2aca6;color:#ae6765;font-family:Georgia,serif;font-size:25px}
+.finder-premium .finder-topbar strong{font-size:12px;letter-spacing:.09em;color:#422e33}
+.finder-premium .finder-topbar small{font-size:10px;color:#917a7b;margin-top:5px}
+.finder-premium .finder-close{width:40px;height:40px;background:#f7ebe6;color:#6e444e;border-radius:50%}
+.finder-premium .finder-close:hover{background:#edd9d1}
+.finder-premium .finder-progress{height:4px;background:#f1e4df;position:sticky;top:80px;z-index:3}
+.finder-premium .finder-progress span{background:linear-gradient(90deg,#d69b8a,#a34d61)}
+.finder-premium .finder-stage-line{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #f1e6e1;padding:14px clamp(24px,4vw,48px);font-size:10px;color:#856d71;letter-spacing:.06em}
+.finder-premium .finder-stage-line span:last-child{white-space:nowrap;color:#b46b6a;font-weight:700;letter-spacing:.12em}
+.finder-premium .finder-content{max-width:760px;padding:29px clamp(24px,4vw,48px) 54px}
+.finder-premium .finder-step{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.19em;color:#b06965}
+.finder-premium .finder-content h2{font:400 clamp(36px,3.6vw,51px)/1.12 'DM Serif Display',Georgia,serif;letter-spacing:-.03em;margin:12px 0 13px;color:#3b252b}
+.finder-premium .finder-content h2 em{font-style:italic;color:#aa666a}
+.finder-premium .finder-lead{font:400 13.5px/1.85 'DM Sans',Arial,sans-serif;color:#846e72;max-width:590px;margin:0 0 25px}
+.finder-premium .finder-section-label{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:24px 0 12px;padding-top:15px;border-top:1px solid #f0e6e1}
+.finder-premium .finder-section-label strong{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.finder-premium .finder-section-label small{color:#a49294;font-size:10px;white-space:nowrap}
+.finder-premium .field-grid{gap:13px}
+.finder-premium .field-grid label>span,.finder-premium .textarea-field>span{font-size:12px;font-weight:600;color:#5b494d;margin-bottom:8px}
+.finder-premium .field-grid label>span b{color:#b54f65}
+.finder-premium .field-grid label>span small,.finder-premium .textarea-field>span small{font-size:10px;font-weight:400;color:#a18c8c}
+.finder-premium .field-grid input,.finder-premium .textarea-field textarea{height:47px;border:1px solid #e6d5ce;border-radius:10px;background:#fff;padding:0 14px;font-size:13px;color:#463339}
+.finder-premium input:focus-visible,.finder-premium textarea:focus-visible,.finder-premium button:focus-visible{outline:2px solid #b96d75;outline-offset:2px}
+.finder-premium .finder-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.finder-premium .finder-choice-card{display:flex;align-items:flex-start;text-align:left;gap:12px;min-width:0;min-height:65px;padding:13px;border:1px solid #e8d8d2;border-radius:12px;background:#fff;cursor:pointer;transition:.2s ease}
+.finder-premium .finder-choice-card:hover{border-color:#c98e87;transform:translateY(-1px)}
+.finder-premium .finder-choice-card.is-selected{border-color:#b36f78;background:#f9eeec;box-shadow:0 0 0 1px rgba(179,111,120,.09)}
+.finder-premium .finder-choice-icon{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;margin-top:2px;border:1px solid #d9c3be;border-radius:50%;color:white}
+.finder-premium .finder-choice-icon>span{width:5px;height:5px;border-radius:50%;background:#d7b8af}
+.finder-premium .is-selected .finder-choice-icon{background:#a86170;border-color:#a86170}
+.finder-premium .finder-choice-icon svg{width:12px;height:12px;stroke-width:2.5}
+.finder-premium .finder-choice-text{display:flex;flex-direction:column;min-width:0;gap:3px}
+.finder-premium .finder-choice-text strong{font-size:12.5px;font-weight:700;line-height:1.35}
+.finder-premium .finder-choice-text small{font-size:11px;color:#99878a;line-height:1.35}
+.finder-premium .finder-choice-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.finder-premium .finder-choice-three .finder-choice-card{gap:9px;padding:11px 9px}
+.finder-premium .finder-choice-three .finder-choice-text strong{font-size:11px}
+.finder-premium .finder-choice-three .finder-choice-text small{font-size:10px}
+.finder-premium .finder-budget-card{background:linear-gradient(120deg,#fff7f3,#fdf1ed);border:1px solid #efded5;border-radius:15px;padding:18px 20px 14px}
+.finder-premium .finder-budget-head{display:flex;align-items:center;justify-content:space-between;gap:15px;color:#8d7779;font-size:12px}
+.finder-premium .finder-budget-head label{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:#a35c68;font:600 26px 'DM Serif Display',Georgia,serif}
+.finder-premium .finder-budget-head label input{max-width:110px;min-width:70px;background:transparent;border:0;outline:none;text-align:right;color:#7e3f52;font:600 26px 'DM Serif Display',Georgia,serif}
+.finder-premium .finder-budget-range{width:100%;margin:14px 0 8px;accent-color:#a45d6d;cursor:pointer}
+.finder-premium .finder-budget-scale{display:flex;justify-content:space-between;font-size:10px;color:#af9294}
+.finder-premium .finder-scent-group{margin:10px 0 17px}
+.finder-premium .finder-group-title{display:block;font-size:11.5px;font-weight:600;color:#6f5159;margin-bottom:10px}
+.finder-premium .chip-row{gap:8px}
+.finder-premium .chip-row button{min-height:36px;padding:7px 12px;font-size:11px;color:#634b52;background:#fff;border:1px solid #e5d5d0;border-radius:999px;text-transform:none}
+.finder-premium .chip-row button.active{background:#f8e4e0;color:#833f54;border-color:#b96e7b}
+.finder-premium .finder-preference-box{margin:12px 0}
+.finder-premium .finder-preference-box>span{display:block;font-size:11.5px;font-weight:600;margin-bottom:10px;color:#624a52}
+.finder-premium .finder-segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.finder-premium .finder-segmented button{cursor:pointer;border:1px solid #e6d7d1;border-radius:10px;background:#fff;min-height:42px;padding:8px 6px;font-size:11px;line-height:1.3}
+.finder-premium .finder-segmented button.active{border-color:#b16c7a;background:#f8e7e6;color:#893e54;font-weight:700}
+.finder-premium .finder-remarks{display:block;margin-top:20px}
+.finder-premium .finder-remarks textarea{height:auto;min-height:90px;resize:vertical;padding:12px 14px}
+.finder-premium .finder-next{border-radius:12px;margin-top:23px;min-height:52px;font-size:13px;font-weight:700;background:linear-gradient(100deg,#c17b7b,#934960);box-shadow:0 9px 22px rgba(150,72,96,.16)}
+.finder-premium .finder-next:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+.finder-premium .finder-next:disabled{opacity:.55;cursor:not-allowed}
+.finder-premium .finder-fineprint{font-size:10.5px;line-height:1.7;color:#9e888b;text-align:center;margin:12px 0 0}
+.finder-premium .finder-mini-back{font-size:12px;font-weight:600;color:#976775;margin-bottom:16px}
+.finder-premium .finder-muted{font-size:11px;line-height:1.65;color:#99878a;margin:0}
+.finder-premium .recommendation-card{border-radius:14px;box-shadow:0 4px 12px rgba(73,35,48,.025)}
+.finder-premium .recommendation-card.selected{border-color:#b56f7b;background:#fff8f5}
+.finder-premium .recommendation-copy h3,.finder-premium .checkout-summary strong{font-family:'DM Serif Display',Georgia,serif;font-size:21px}
+.finder-premium .recommendation-copy small,.finder-premium .recommendation-copy span{font-size:10px}
+.finder-premium .recommendation-copy p{font-size:11px;line-height:1.55}
+.finder-premium .recommendation-card>strong{font-size:12px}
+.finder-premium .finder-no-results{padding:18px;background:#faf0ec;border:1px solid #ecd7d0;border-radius:12px;margin:15px 0}
+.finder-premium .finder-no-results strong{display:block;font-size:13px}
+.finder-premium .finder-no-results p{font-size:12px;line-height:1.65;color:#887476}
+.finder-premium .payment-note,.finder-premium .success-state>p{font-size:11px;line-height:1.6;color:#918082}
+.finder-premium .finder-error{font-size:12px;line-height:1.5;margin-top:14px}
+@media(max-width:1250px){.finder-premium .finder-panel{width:min(740px,68vw)}.finder-premium .finder-editorial{max-width:26vw;left:3vw}}
+@media(max-width:890px){.finder-premium .finder-editorial{display:none}.finder-premium .finder-panel{width:min(710px,100%)}}
+@media(max-width:600px){.finder-premium .finder-panel{width:100%;height:100dvh}.finder-premium .finder-topbar{height:65px;padding:0 18px}.finder-premium .finder-progress{top:65px}.finder-premium .finder-stage-line{padding:12px 19px}.finder-premium .finder-content{padding:23px 18px 42px}.finder-premium .finder-content h2{font-size:clamp(30px,8.5vw,40px)}.finder-premium .finder-lead{font-size:12.5px;margin-bottom:17px}.finder-premium .finder-section-label{margin:20px 0 10px;padding-top:11px}.finder-premium .finder-choice-card{padding:12px 10px;min-height:58px;gap:8px}.finder-premium .finder-choice-text strong{font-size:11px}.finder-premium .finder-choice-text small{font-size:10px}.finder-premium .finder-choice-three{grid-template-columns:1fr}.finder-premium .finder-choice-three .finder-choice-card{min-height:46px}.finder-premium .recommendation-card{grid-template-columns:19px 57px minmax(0,1fr) 14px}.finder-premium .recommendation-card>strong{grid-column:3;grid-row:2}.finder-premium .finder-budget-card{padding:13px 15px}}
+@media(max-width:390px){.finder-premium .field-grid.two{grid-template-columns:1fr}.finder-premium .finder-choice-grid:not(.finder-choice-three){gap:7px}.finder-premium .finder-choice-card{min-height:65px}.finder-premium .finder-choice-icon{width:17px;height:17px;flex-basis:17px}.finder-premium .finder-segmented button{font-size:10px;padding:6px 3px}}
+@media(prefers-reduced-motion:reduce){.finder-premium .finder-choice-card,.finder-premium .finder-next{transition:none}}

@@ -1,12 +1,73 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { login } from '../../shared/api'
 import { clearSession, readSession, saveSession } from '../../shared/auth'
-import { ArrowUpRight, Lock, User } from '../../shared/Icons'
+import { AuthLayout } from '../components/AuthLayout'
 
-export function UserLoginPage(){
-  const existing=readSession();const[email,setEmail]=useState(existing?.user?.email||'');const[password,setPassword]=useState('');const[busy,setBusy]=useState(false);const[error,setError]=useState('');const navigate=useNavigate()
-  async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const session=await login(email.trim(),password);saveSession(session);navigate(session.user?.role==='ADMIN'?'/admin':'/',{replace:true})}catch(x){setError(x instanceof Error?x.message:'Could not sign in.')}finally{setBusy(false)}}
-  if(existing){return <div className="user-login-page"><Link className="login-brand" to="/"><strong>PERFUMIA</strong><span>INTELLIGENT GIFTING</span></Link><div className="user-login-card signed"><div className="signed-icon"><User/></div><span className="section-kicker">SIGNED IN</span><h1>{existing.user.name||'Welcome back'}</h1><p>{existing.user.email}</p><div className="signed-actions">{existing.user.role==='ADMIN'&&<button className="button button-primary" onClick={()=>navigate('/admin')}>Open Admin <ArrowUpRight/></button>}<button className="button button-ghost" onClick={()=>{clearSession();location.reload()}}>Sign out</button><Link to="/">Back to storefront</Link></div></div></div>}
-  return <div className="user-login-page"><Link className="login-brand" to="/"><strong>PERFUMIA</strong><span>INTELLIGENT GIFTING</span></Link><form className="user-login-card" onSubmit={submit}><span className="section-kicker"><Lock/> YOUR PERFUMIA ACCOUNT</span><h1>Welcome back.</h1><p>Sign in to your verified account. Guests can still browse and order without signing in.</p><label><span>Email</span><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com"/></label><label><span>Password</span><input type="password" required value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"/></label>{error&&<div className="track-error">{error}</div>}<button className="button button-primary login-submit" disabled={busy}>{busy?'Signing in…':'Sign in'} <ArrowUpRight/></button><div className="login-helper"><span>No account? You can continue as a guest from the storefront.</span><Link to="/">Continue as guest</Link></div></form></div>
+function isUnverifiedError(message: string) {
+  return /not verified|verify your email|email_not_confirmed|email not confirmed/i.test(message)
+}
+
+export function UserLoginPage() {
+  const navigate = useNavigate()
+  const existing = readSession()
+  const [email, setEmail] = useState(existing?.user?.email || '')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [needsVerification, setNeedsVerification] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNeedsVerification(false)
+    try {
+      const session = await login(email.trim().toLowerCase(), password)
+      saveSession(session)
+      navigate(session.user?.role === 'ADMIN' ? '/admin' : '/my-orders', { replace: true })
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Unable to sign in. Please try again.'
+      setError(message)
+      setNeedsVerification(isUnverifiedError(message))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (existing) {
+    return <AuthLayout variant="login" illustrationTitle="The loveliest things are worth remembering.">
+      <div className="pf-auth-welcome-icon" aria-hidden="true">✦</div>
+      <h1 className="pf-auth-title">Lovely to see <em>you.</em></h1>
+      <p className="pf-auth-subtitle">You're already signed in as <strong>{existing.user.name || existing.user.email}</strong>.</p>
+      <div className="pf-auth-signed-actions">
+        <Link className="pf-auth-submit" to={existing.user.role === 'ADMIN' ? '/admin' : '/my-orders'}>{existing.user.role === 'ADMIN' ? 'Open admin dashboard' : 'See my orders'} <span aria-hidden="true">↗</span></Link>
+        <button className="pf-auth-text-button" type="button" onClick={() => { clearSession(); navigate('/login', { replace: true }); window.location.reload() }}>Sign out of this account</button>
+      </div>
+    </AuthLayout>
+  }
+
+  return <AuthLayout variant="login" illustrationTitle="Your next beautiful moment awaits." illustrationDetail="Come back to the gifts and moments you've created.">
+    <header className="pf-auth-heading">
+      <span className="pf-auth-mini-kicker">YOUR PERFUMIA ACCOUNT</span>
+      <h1 className="pf-auth-title">Welcome <em>back.</em></h1>
+      <p className="pf-auth-subtitle">Sign in to track your orders, view invoices, and pick up where you left off.</p>
+    </header>
+    <form className="pf-auth-form" onSubmit={submit}>
+      <label className="pf-auth-field"><span>Email address</span><input autoComplete="email" type="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} /></label>
+      <div className="pf-auth-field">
+        <div className="pf-auth-label-line"><label htmlFor="pf-auth-login-password">Password</label><Link to="/forgot-password">Forgot password?</Link></div>
+        <div className="pf-auth-input-wrap"><input id="pf-auth-login-password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" className="pf-auth-peek" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      </div>
+      {error && <div role="alert" className="pf-auth-notice pf-auth-notice-error">{error}{needsVerification && <> <Link to={`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`}>Verify your email →</Link></>}</div>}
+      <button className="pf-auth-submit" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in to PERFUMIA'}<span aria-hidden="true">↗</span></button>
+    </form>
+    <div className="pf-auth-account-options">
+      <div className="pf-auth-account-topline"><span className="pf-auth-account-sparkle" aria-hidden="true">✧</span><span>NEW TO PERFUMIA?</span></div>
+      <Link className="pf-auth-secondary-action" to="/register">Create your account <span aria-hidden="true">↗</span></Link>
+      <p className="pf-auth-guest">Just exploring? <Link to="/">Continue as a guest</Link> — no account needed.</p>
+    </div>
+  </AuthLayout>
 }

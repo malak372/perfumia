@@ -1,0 +1,118 @@
+/* PERFUMIA: the two real QR gift pages + the dev-only demo share one cinematic design.
+   Content inside the reveal card is always rendered as DOM, never part of the image. */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
+.pf-gift-page{box-sizing:border-box;--pf-brown:#693342;--pf-rose:#a8566b;--pf-gold:#c88760;min-height:100svh;
+  isolation:isolate;position:relative;display:flex;justify-content:center;align-items:center;
+  padding:12px 14px 24px;overflow:hidden;background:radial-gradient(ellipse at 52% 22%,#fffaf3 0%,#ffe8df 46%,#e9b5b6 100%);
+  color:var(--pf-brown);font-family:'DM Sans',Arial,sans-serif}
+.pf-gift-page *{box-sizing:border-box}
+.pf-gift-page a{text-decoration:none}
+.pf-gift-page button,.pf-gift-page input{font:inherit}
+.pf-gift-page button:focus-visible,.pf-gift-page a:focus-visible,.pf-gift-page input:focus-visible{outline:3px solid #803e53;outline-offset:4px}
+.pf-gift-stage{position:relative;z-index:2;width:min(100%,660px,calc((100svh - 38px)*.72));margin:auto}
+.pf-gift-welcome-page .pf-gift-stage{width:min(100%,660px,calc((100svh - 38px)*.70))}
+.pf-gift-fx,.pf-gift-petals,.pf-gift-sparkles,.pf-gift-celebrate{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pf-gift-fx{z-index:4}
+.pf-gift-petals i{position:absolute;top:-34px;display:block;border-radius:75% 9% 76% 17%;
+  background:linear-gradient(140deg,#ffefe8,#ef9da6 65%,#e6859b);opacity:0;
+  box-shadow:0 2px 12px #8e485f55;animation:pf-gift-float linear infinite}
+.pf-gift-sparkles i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff3bf;
+  box-shadow:0 0 13px 5px #ffd49a;animation:pf-gift-sparkle 3.7s ease-in-out infinite}
+.pf-gift-celebrate b{position:absolute;width:8px;height:8px;border-radius:50%;opacity:0;
+  background:#ffdc96;box-shadow:0 0 18px 4px #ffdc96;animation:pf-gift-burst 1.6s both}
+.pf-gift-cover,.pf-gift-message-photo{position:relative;overflow:hidden;border-radius:28px;
+  box-shadow:0 22px 64px #92546835,0 0 0 1px #ffdfca}
+.pf-gift-cover img,.pf-gift-message-background{display:block;width:100%;height:auto;user-select:none}
+/* The cover art (730 x 1024) ALREADY contains the illustrated CTA.
+   This transparent real button covers its exact position so there is just
+   ONE visible button, while mouse, touch, keyboard and routing still work. */
+.pf-gift-open-button{position:absolute;z-index:3;
+  left:52.6%;top:84.6%;transform:translate(-50%,-50%);
+  width:43%;height:6.25%;min-height:40px;padding:0;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  border-radius:999px;color:transparent!important;cursor:pointer;
+  appearance:none;-webkit-appearance:none}
+.pf-gift-open-button:hover:not(:disabled){background:transparent!important;box-shadow:none!important}
+.pf-gift-open-button:disabled{cursor:wait}
+.pf-gift-open-button:focus-visible{outline:3px solid #83384f;outline-offset:4px}
+/* The second supplied image is the exact art direction: its central printed mock letter
+   is fully covered by this live, accessible letter and audio player. */
+.pf-gift-message-photo{min-height:0;background:#eec7b9;aspect-ratio:3 / 4}
+.pf-gift-message-background{position:absolute;inset:0;height:100%;object-fit:cover;object-position:center;z-index:0}
+.pf-gift-back-link{position:absolute;z-index:3;top:2.5%;left:2.7%;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:102px;min-height:35px;
+  padding:4px 11px;color:#fff8f0;background:#85584be8;border:1px solid #fff6e75c;
+  border-radius:99px;text-shadow:0 1px 6px #492832;font:500 clamp(11px,1.3vw,16px)/1.3 Georgia,serif;
+  backdrop-filter:blur(4px)}
+.pf-gift-back-link:hover{background:#6e344e}
+/* A photo-like parchment card with warm border; overlays ALL pre-rendered example text/audio. */
+.pf-gift-paper{position:absolute;z-index:2;top:16%;left:9%;width:82%;min-height:51%;padding:7px;
+  border-radius:20px;background:linear-gradient(145deg,#eac297,#fff4dc 32%,#c88461 80%,#fff2d9);
+  box-shadow:0 10px 35px #7e41434f,0 0 22px #fff0d08c;animation:pf-gift-letter-in .9s cubic-bezier(.2,.8,.2,1) both}
+.pf-gift-paper-border{position:relative;min-height:100%;padding:clamp(15px,3.2vw,29px) clamp(13px,3vw,27px) clamp(12px,2.5vw,23px);
+  text-align:center;border:1px solid #d7a77e;border-radius:14px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 10%,#fffcf1 0%,#f9e3d6 65%,#f9d4c5 100%)}
+.pf-gift-paper-border:before,.pf-gift-paper-border:after{content:'⌟';position:absolute;color:#c58a5a;font-size:26px;font-family:Georgia,serif;line-height:1}
+.pf-gift-paper-border:before{left:10px;top:8px;transform:rotate(90deg)}
+.pf-gift-paper-border:after{right:10px;top:8px;transform:rotate(180deg)}
+.pf-gift-overline{display:block;margin:0 auto 7px;letter-spacing:.24em;font-size:clamp(8px,1.08vw,11px);
+  line-height:1.4;font-weight:700;color:#925365}
+.pf-gift-paper h1{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;
+  font-size:clamp(37px,6vw,67px);font-weight:500;line-height:1.02;margin:4px 0 2px;color:#a65367;
+  overflow-wrap:anywhere}
+.pf-gift-paper-heart{display:block;margin:0 auto clamp(5px,1.3vw,13px);color:#a45060;font-size:16px}
+.pf-gift-handwritten{font-family:'Cormorant Garamond',Georgia,serif;
+  white-space:pre-line;font-style:italic;font-size:clamp(17px,2.3vw,25px);
+  line-height:1.27;text-align:left;margin:0 auto 12px;color:#4b2832;max-width:440px;
+  overflow-wrap:anywhere}
+.pf-gift-audio{margin:8px auto 0;width:100%}
+.pf-gift-audio-control{display:flex;align-items:center;gap:11px;min-height:61px;
+  padding:9px clamp(7px,1.1vw,13px);border-radius:15px;
+  background:linear-gradient(110deg,#f1b4a8,#f9cec4 50%,#e5a9a2);border:1px solid #ffe8d6;
+  box-shadow:inset 0 1px 10px #fff6e288,0 3px 12px #b9686959}
+.pf-gift-audio-toggle{flex:0 0 48px;width:48px;height:48px;border-radius:50%;border:1px solid #ffe7ad;
+  background:linear-gradient(130deg,#a9464e,#6e2835);box-shadow:0 2px 10px #7033408a;
+  color:#fff8ee;font-size:17px!important;cursor:pointer;display:grid;place-items:center}
+.pf-gift-audio-toggle:hover{filter:brightness(1.1)}
+.pf-gift-wave-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center;height:42px}
+.pf-gift-wave{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;overflow:hidden;color:#aa4d5e}
+.pf-gift-wave i{display:inline-block;width:2px;min-width:1px;max-height:75%;background:currentColor;border-radius:4px;
+  opacity:.85;transform-origin:center}
+.pf-gift-wave.is-playing i{animation:pf-gift-wave .5s ease-in-out infinite alternate}
+.pf-gift-wave-wrap input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:.02}
+.pf-gift-audio-clock{font-size:clamp(9px,1.1vw,12px);color:#693d48;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.pf-gift-audio-error{margin:8px 0;color:#9c3344;font-size:12px}
+.pf-gift-ornament{display:block;margin:10px auto 2px;color:#b7676b;font-family:Georgia,serif;font-size:17px}
+.pf-gift-audio-caption{font:italic clamp(13px,1.8vw,18px)/1.4 'Cormorant Garamond',serif;color:#783d4b;margin:5px auto 0}
+.pf-gift-empty-note{font:italic clamp(18px,2.5vw,25px)/1.3 'Cormorant Garamond',serif;margin:10px auto 3px}
+.pf-gift-wait{font:italic 27px/1.3 'Cormorant Garamond',serif;color:#704351;text-align:center;padding:55px 15px}
+.pf-gift-unavailable{z-index:4;position:absolute;top:24%;left:7%;right:7%;text-align:center;
+  background:#fff6edfa;border:1px solid #d9ae92;padding:30px 17px;border-radius:20px;box-shadow:0 10px 30px #90545d72}
+.pf-gift-unavailable h1{font:500 clamp(27px,5vw,40px)/1.12 'Cormorant Garamond',Georgia,serif;margin:10px 0}
+.pf-gift-unavailable p{font-size:13px;line-height:1.55;color:#7a5860}
+.pf-gift-unavailable a{color:#9a4a60;text-decoration:underline!important;text-underline-offset:4px;font-size:13px}
+@keyframes pf-gift-float{0%{translate:0 -30px;rotate:0deg;opacity:0}14%{opacity:.67}70%{translate:25px 70vh;rotate:190deg}100%{translate:-30px 110vh;rotate:330deg;opacity:0}}
+@keyframes pf-gift-sparkle{0%,100%{opacity:.25;scale:.8}50%{opacity:.85;scale:1.25}}
+@keyframes pf-gift-burst{0%{opacity:0;transform:scale(.2) translateY(50px)}20%{opacity:1}100%{opacity:0;transform:scale(1.8) translateY(-90px)}}
+@keyframes pf-gift-wave{0%{scale:1 .55}100%{scale:1 1.1}}
+@keyframes pf-gift-letter-in{from{translate:0 10px}to{translate:0 0}}
+@media(max-width:600px){
+  .pf-gift-page{padding:7px 8px 24px;align-items:flex-start}
+  .pf-gift-stage{width:min(100%,490px);margin:12px auto}
+  .pf-gift-cover,.pf-gift-message-photo{border-radius:22px}
+  .pf-gift-open-button{width:43%;min-height:40px}
+  .pf-gift-message-photo{min-height:740px;aspect-ratio:auto}
+  .pf-gift-message-background{object-fit:cover;object-position:center top}
+  .pf-gift-paper{top:19%;left:6%;width:88%;padding:5px;border-radius:16px;min-height:0}
+  .pf-gift-paper-border{border-radius:11px;padding:22px 15px 18px}
+  .pf-gift-overline{font-size:9px}
+  .pf-gift-paper h1{font-size:clamp(42px,11vw,59px)}
+  .pf-gift-handwritten{font-size:clamp(22px,6vw,26px);line-height:1.22}
+  .pf-gift-audio-control{gap:7px;min-height:54px;padding:7px 6px}
+  .pf-gift-audio-toggle{flex-basis:43px;width:43px;height:43px}
+  .pf-gift-wave{gap:1px}.pf-gift-wave i{width:2px}
+  .pf-gift-back-link{top:2.7%;left:2.5%;font-size:12px;min-width:83px;min-height:29px}
+}
+@media(max-width:360px){.pf-gift-message-photo{min-height:740px}.pf-gift-paper-border{padding:22px 10px 16px}.pf-gift-audio-clock{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.pf-gift-page .pf-gift-fx i,.pf-gift-page .pf-gift-fx b,
+  .pf-gift-page .pf-gift-wave i,.pf-gift-page .pf-gift-paper{animation:none!important}}
