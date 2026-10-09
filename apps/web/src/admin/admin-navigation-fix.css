@@ -1,0 +1,9 @@
+/* Complements the existing PERFUMIA admin theme: long menus stay scrollable. */
+.admin-sidebar{min-height:0;max-height:100vh}
+.admin-sidebar nav{flex:1;min-height:0;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#977582 transparent}
+.admin-sidebar nav a{flex-shrink:0}
+.admin-sidebar-bottom{flex-shrink:0}
+.admin-workspace{min-width:0}
+.admin-workspace .table-shell{max-width:100%;overflow-x:auto}
+@media(max-width:900px){.admin-shell{grid-template-columns:205px minmax(0,1fr)}.admin-sidebar{padding:22px 12px}.admin-workspace .page-stack{padding:25px 20px 55px}}
+@media(max-width:620px){.admin-shell{grid-template-columns:164px minmax(0,1fr)}.admin-sidebar{padding:16px 7px}.admin-sidebar nav a{font-size:11px;height:39px;padding:0 7px;gap:6px}.admin-sidebar nav a svg{width:15px}.admin-workspace .page-stack{padding:16px 8px 40px}.admin-workspace .page-header{flex-wrap:wrap}.admin-workspace .filter-bar{flex-wrap:wrap}}
