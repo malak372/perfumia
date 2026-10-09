@@ -235,7 +235,7 @@ export class AuthService {
     };
   }
 
-  /** Sends another OTP using NestJS SMTP; never Supabase email delivery. */
+  /** Sends another OTP through the configured NestJS email provider; never Supabase email delivery. */
   async resendVerification(dto: ResendVerificationDto) {
     const email = dto.email.trim().toLowerCase();
     const profile = await this.prisma.db.orm.public.User.first({ email });

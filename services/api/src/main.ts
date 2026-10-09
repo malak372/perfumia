@@ -150,7 +150,7 @@ async function bootstrap() {
     document,
   );
 
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 
   console.log(
     `PERFUMIA API: http://localhost:${port}`,
