@@ -1,0 +1,25 @@
+/* Customer session actions. Scoped so admin styles stay unchanged. */
+.user-app .header-sign-out {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:38px;padding:8px 13px;border:1px solid #dfc1bc;
+  border-radius:50px;background:#fff7f4;color:#8c4651;
+  font:700 11px/1.2 'DM Sans',Arial,sans-serif;white-space:nowrap;cursor:pointer;
+  transition:background .18s ease,border-color .18s ease;
+}
+.user-app .header-sign-out svg {width:16px;height:16px;flex:none}
+.user-app .header-sign-out:hover {background:#f7e4e1;border-color:#be8585}
+.user-app .header-sign-out:disabled,.account-page .account-sign-out:disabled {opacity:.65;cursor:wait}
+.user-app .header-sign-out:focus-visible,.account-page .account-sign-out:focus-visible {outline:3px solid #b87882;outline-offset:3px}
+.user-app .pf-signout-notice {padding:12px 6vw;background:#fff1ed;color:#853f49;border-bottom:1px solid #e4b9b7;font-size:12px;text-align:center}
+.account-page .account-nav-actions {display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap}
+.account-page .account-sign-out {display:inline-flex;align-items:center;gap:7px;border:1px solid #d5b6b8;background:#fff7f4;color:#83424a;border-radius:100px;padding:10px 15px;font:700 12px 'DM Sans',Arial,sans-serif;cursor:pointer}
+.account-page .account-sign-out svg {width:16px;height:16px}
+.account-page .account-sign-out:hover {background:#f7e4e1}
+@media (max-width: 1300px) {
+  .user-app .header-sign-out {width:38px;min-width:38px;padding:0}
+  .user-app .header-sign-out span {display:none}
+}
+@media (max-width: 650px) {
+  .account-page .simple-page-nav {gap:10px;flex-wrap:wrap}
+  .account-page .account-nav-actions {gap:10px}
+}

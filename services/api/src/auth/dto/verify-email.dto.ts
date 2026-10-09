@@ -2,8 +2,6 @@ import {
   IsEmail,
   IsString,
   Matches,
-  MaxLength,
-  MinLength,
 } from 'class-validator';
 
 import {
@@ -31,11 +29,8 @@ export class VerifyEmailDto {
    * Email verification code sent to the user.
    */
   @IsString()
-  @MinLength(6)
-  @MaxLength(10)
-  @Matches(/^\d+$/, {
-    message:
-      'Verification code must contain digits only',
+  @Matches(/^\d{6}$/, {
+    message: 'Verification code must contain exactly 6 digits',
   })
   code!: string;
 }

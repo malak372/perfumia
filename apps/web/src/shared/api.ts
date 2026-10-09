@@ -1,4 +1,4 @@
-import { readSession } from './auth'
+import { clearSession, readSession } from './auth'
 import type {
   AdminDashboardResponse,
   AdminPerfumePayload,
@@ -88,6 +88,31 @@ export const sendContactMessage = (payload: { name: string; email: string; subje
 
 export const login = (email: string, password: string) =>
   request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+
+/**
+ * Request revocation of the current Supabase session via NestJS.
+ * Local credentials are always cleared (including on network failures).
+ * Returns false when server-side session revocation could not be confirmed.
+ */
+export async function signOutAccount(): Promise<boolean> {
+  const accessToken = readSession()?.accessToken
+  if (!accessToken) {
+    clearSession()
+    return true
+  }
+
+  try {
+    const result = await request<{ success: boolean }>('/auth/logout', {
+      method: 'POST',
+      token: accessToken,
+    })
+    return result?.success === true
+  } catch {
+    return false
+  } finally {
+    clearSession()
+  }
+}
 
 // Customer authentication is handled by the existing NestJS/Supabase endpoints.
 export interface RegistrationResponse {
