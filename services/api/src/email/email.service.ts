@@ -45,10 +45,10 @@ type TransactionalNotificationEmailInput = {
 };
 
 /**
- * Delivers PERFUMIA transactional emails through HTTPS (Resend) or SMTP.
+ * Delivers PERFUMIA transactional emails through Gmail API (HTTPS) or SMTP.
  *
  * Responsibilities:
- * - Use Resend HTTPS API on Railway Hobby; optionally allow SMTP locally.
+ * - Use Gmail API HTTPS with OAuth2 on Railway Hobby, SMTP optionally locally.
  * - Respect global and category-specific user email preferences.
  * - Resolve recipient and order/invoice context from the database.
  * - Render a suitable transactional email template.
@@ -80,7 +80,7 @@ export class EmailService {
     code?: string;
     resetUrl?: string;
   }): Promise<void> {
-    // Validate the selected provider without requiring SMTP credentials for Resend.
+    // Validate the selected provider without requiring SMTP credentials for Gmail API.
     this.ensureEmailConfiguration();
     const escape = (value: string) => value.replace(/[&<>"']/g, char =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
@@ -122,7 +122,7 @@ export class EmailService {
   /**
    * Delivers a transactional email for a stored PERFUMIA notification.
    *
-   * The method is safe to call in a fire-and-forget manner. SMTP failures
+   * The method is safe to call in a fire-and-forget manner. Delivery failures
    * are logged and returned as a failed result instead of throwing into the
    * business workflow that produced the notification.
    */
@@ -392,20 +392,28 @@ export class EmailService {
     return true;
   }
 
-  /** Use Resend's HTTPS API on Railway Hobby; keep SMTP as a local option. */
-  private emailProvider(): 'resend' | 'smtp' {
-    return (process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase() === 'resend'
-      ? 'resend'
-      : 'smtp';
+  /** Explicit provider selection: never silently use SMTP on Railway Hobby. */
+  private emailProvider(): 'gmail_api' | 'smtp' {
+    const provider = (process.env.EMAIL_PROVIDER || 'smtp').trim().toLowerCase();
+    if (provider !== 'gmail_api' && provider !== 'smtp') {
+      throw new ServiceUnavailableException('Unsupported email provider.');
+    }
+    return provider;
   }
 
   private ensureEmailConfiguration(): void {
     if (!this.fromAddress()) {
       throw new ServiceUnavailableException('Email sender is not configured.');
     }
-    if (this.emailProvider() === 'resend') {
-      if (!(process.env.RESEND_API_KEY || '').trim()) {
-        throw new ServiceUnavailableException('Resend API key is not configured.');
+    if (this.emailProvider() === 'gmail_api') {
+      for (const key of ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN']) {
+        if (!(process.env[key] || '').trim()) {
+          throw new ServiceUnavailableException('Gmail API OAuth credentials are incomplete.');
+        }
+      }
+      const owner = (process.env.GMAIL_SENDER_EMAIL || '').trim().toLowerCase();
+      if (!owner || owner !== this.fromAddress().trim().toLowerCase()) {
+        throw new ServiceUnavailableException('Gmail sender must match EMAIL_FROM_ADDRESS.');
       }
     } else if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
       throw new ServiceUnavailableException('SMTP delivery is not configured.');
@@ -419,8 +427,8 @@ export class EmailService {
     text: string;
   }): Promise<{ messageId: string }> {
     this.ensureEmailConfiguration();
-    if (this.emailProvider() === 'resend') {
-      return this.sendViaResend(input);
+    if (this.emailProvider() === 'gmail_api') {
+      return this.sendViaGmailApi(input);
     }
     const info = await this.getTransporter().sendMail({
       from: { name: this.fromName(), address: this.fromAddress() },
@@ -429,48 +437,77 @@ export class EmailService {
     return { messageId: info.messageId || '' };
   }
 
-  private async sendViaResend(input: {
+  /**
+   * Gmail API uses the narrow gmail.send scope and HTTPS, not SMTP ports.
+   * Build an RFC 5322/MIME message via Nodemailer stream transport, then POST
+   * the base64url raw message to users.messages.send over HTTPS.
+   * Never log access tokens, refresh tokens, raw messages, or provider bodies.
+   */
+  private async sendViaGmailApi(input: {
     to: string;
     subject: string;
     html: string;
     text: string;
   }): Promise<{ messageId: string }> {
-    // Native fetch: no additional npm dependency, compatible with modern Node.js.
-    // Do not log the HTTP body: it can contain addresses or user data.
-    const response = await fetch('https://api.resend.com/emails', {
+    const form = new URLSearchParams({
+      client_id: process.env.GMAIL_CLIENT_ID!.trim(),
+      client_secret: process.env.GMAIL_CLIENT_SECRET!.trim(),
+      refresh_token: process.env.GMAIL_REFRESH_TOKEN!.trim(),
+      grant_type: 'refresh_token',
+    });
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: `${this.fromName()} <${this.fromAddress()}>`,
-        to: [input.to],
-        subject: input.subject,
-        html: input.html,
-        text: input.text,
-      }),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
       signal: AbortSignal.timeout(15_000),
     });
+    if (!tokenResponse.ok) {
+      throw new Error(`GMAIL_TOKEN_HTTP_${tokenResponse.status}`);
+    }
+    const token = await tokenResponse.json() as { access_token?: unknown };
+    if (typeof token.access_token !== 'string' || !token.access_token) {
+      throw new Error('GMAIL_TOKEN_MISSING');
+    }
 
+    // MIME encoding by Nodemailer handles UTF-8 and prevents header injection.
+    const mime = await nodemailer.createTransport({
+      streamTransport: true,
+      buffer: true,
+      newline: 'unix',
+    }).sendMail({
+      from: { name: this.fromName(), address: this.fromAddress() },
+      ...input,
+    });
+    const message = (mime as unknown as { message?: Buffer | string }).message;
+    if (!message || !(typeof message === 'string' || Buffer.isBuffer(message))) {
+      throw new Error('GMAIL_MIME_INVALID');
+    }
+    const raw = Buffer.from(message).toString('base64url');
+    const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ raw }),
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!response.ok) {
-      throw new Error(`RESEND_HTTP_${response.status}`);
+      throw new Error(`GMAIL_SEND_HTTP_${response.status}`);
     }
     const result = await response.json() as { id?: unknown };
     if (typeof result.id !== 'string' || !result.id) {
-      throw new Error('RESEND_MISSING_MESSAGE_ID');
+      throw new Error('GMAIL_MESSAGE_ID_MISSING');
     }
     return { messageId: result.id };
   }
 
   private deliveryErrorSummary(error: unknown): string {
-    if (error instanceof Error && /^RESEND_(HTTP_\d{3}|MISSING_MESSAGE_ID)$/.test(error.message)) {
-      return error.message;
-    }
-    if (this.emailProvider() === 'resend') {
-      return error instanceof Error && error.name === 'TimeoutError'
-        ? 'RESEND_TIMEOUT'
-        : 'RESEND_NETWORK_ERROR';
+    if (this.emailProvider() === 'gmail_api') {
+      if (error instanceof Error && /^GMAIL_(TOKEN_HTTP_\d{3}|SEND_HTTP_\d{3}|TOKEN_MISSING|MIME_INVALID|MESSAGE_ID_MISSING)$/.test(error.message)) {
+        return error.message;
+      }
+      return 'GMAIL_HTTPS_REQUEST_FAILED';
     }
     return this.smtpErrorSummary(error);
   }

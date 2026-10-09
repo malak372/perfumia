@@ -149,13 +149,13 @@ export function validateEnv(
   const emailProvider = String(config['EMAIL_PROVIDER'] ?? 'smtp')
     .trim()
     .toLowerCase();
-  if (emailProvider !== 'smtp' && emailProvider !== 'resend') {
-    throw new Error('EMAIL_PROVIDER must be smtp or resend');
+  if (emailProvider !== 'smtp' && emailProvider !== 'gmail_api') {
+    throw new Error('EMAIL_PROVIDER must be smtp or gmail_api');
   }
 
   if (transactionalEmailEnabled) {
-    const emailRequired = emailProvider === 'resend'
-      ? ['RESEND_API_KEY', 'EMAIL_FROM_ADDRESS']
+    const emailRequired = emailProvider === 'gmail_api'
+      ? ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'GMAIL_SENDER_EMAIL', 'EMAIL_FROM_ADDRESS']
       : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM_ADDRESS'];
 
     for (const key of emailRequired) {
@@ -164,6 +164,9 @@ export function validateEnv(
           `${key} is required when TRANSACTIONAL_EMAIL_ENABLED=true and EMAIL_PROVIDER=${emailProvider}`,
         );
       }
+    }
+    if (emailProvider === 'gmail_api' && String(config['GMAIL_SENDER_EMAIL']).trim().toLowerCase() !== String(config['EMAIL_FROM_ADDRESS']).trim().toLowerCase()) {
+      throw new Error('GMAIL_SENDER_EMAIL must match EMAIL_FROM_ADDRESS');
     }
   }
 
@@ -200,7 +203,10 @@ export function validateEnv(
 
     EMAIL_PROVIDER: emailProvider,
 
-    RESEND_API_KEY: config['RESEND_API_KEY'] ?? '',
+    GMAIL_CLIENT_ID: config['GMAIL_CLIENT_ID'] ?? '',
+    GMAIL_CLIENT_SECRET: config['GMAIL_CLIENT_SECRET'] ?? '',
+    GMAIL_REFRESH_TOKEN: config['GMAIL_REFRESH_TOKEN'] ?? '',
+    GMAIL_SENDER_EMAIL: config['GMAIL_SENDER_EMAIL'] ?? '',
 
     SMTP_HOST:
       config['SMTP_HOST'] ?? '',
