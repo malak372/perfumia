@@ -37,7 +37,7 @@ export function UserRegisterPage() {
       const response = await registerAccount({ name: name.trim(), email: email.trim().toLowerCase(), password })
       if (!response.emailConfirmationRequired && response.accessToken && response.refreshToken && response.user) {
         saveSession({ user: response.user, accessToken: response.accessToken, refreshToken: response.refreshToken, expiresAt: response.expiresAt })
-        navigate('/my-orders', { replace: true })
+        navigate('/', { replace: true })
       } else {
         navigate(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true, state: { fromRegistration: true } })
       }

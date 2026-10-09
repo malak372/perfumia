@@ -5,6 +5,7 @@ import { saveSession } from '../../shared/auth'
 import { AuthLayout } from '../components/AuthLayout'
 
 const CODE_LENGTH = 6
+const RESEND_COOLDOWN_SECONDS = 60
 
 export function UserVerifyEmailPage() {
   const navigate = useNavigate()
@@ -15,7 +16,7 @@ export function UserVerifyEmailPage() {
   const inputs = useRef<Array<HTMLInputElement | null>>([])
   const [busy, setBusy] = useState(false)
   const [resending, setResending] = useState(false)
-  const [cooldown, setCooldown] = useState(location.state?.fromRegistration ? 45 : 0)
+  const [cooldown, setCooldown] = useState(location.state?.fromRegistration ? RESEND_COOLDOWN_SECONDS : 0)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const code = digits.join('')
@@ -32,13 +33,19 @@ export function UserVerifyEmailPage() {
       setDigits(prev => prev.map((digit, at) => at === index ? '' : digit))
       return
     }
+    if (clean.length > CODE_LENGTH) {
+      setError(`Your email code contains ${clean.length} digits, but PERFUMIA requires ${CODE_LENGTH}. The project's Supabase Email OTP Length must be set to 6. Request a new code after that setting is saved.`)
+      return
+    }
     if (clean.length > 1) {
+      setError('')
       const next = [...digits]
       for (let at = 0; at < clean.length && index + at < CODE_LENGTH; at++) next[index + at] = clean[at]
       setDigits(next)
       inputs.current[Math.min(index + clean.length, CODE_LENGTH - 1)]?.focus()
       return
     }
+    setError('')
     setDigits(prev => prev.map((digit, at) => at === index ? clean : digit))
     if (index < CODE_LENGTH - 1) inputs.current[index + 1]?.focus()
   }
@@ -52,9 +59,16 @@ export function UserVerifyEmailPage() {
   }
 
   function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
-    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, CODE_LENGTH)
+    const pasted = event.clipboardData.getData('text').replace(/\D/g, '')
     if (!pasted) return
     event.preventDefault()
+    if (pasted.length !== CODE_LENGTH) {
+      setError(pasted.length > CODE_LENGTH
+        ? `That email contains a ${pasted.length}-digit code. The Supabase email OTP setting must be changed to 6 digits; then request a new verification code. Do not use only the first 6 digits.`
+        : `Please paste the complete ${CODE_LENGTH}-digit verification code.`)
+      return
+    }
+    setError('')
     setDigits(Array.from({ length: CODE_LENGTH }, (_, at) => pasted[at] || ''))
     inputs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus()
   }
@@ -69,7 +83,7 @@ export function UserVerifyEmailPage() {
     try {
       const session = await verifyEmail(email.trim().toLowerCase(), code)
       saveSession(session)
-      navigate(session.user?.role === 'ADMIN' ? '/admin' : '/my-orders', { replace: true, state: { justVerified: true } })
+      navigate(session.user?.role === 'ADMIN' ? '/admin' : '/', { replace: true, state: { justVerified: true } })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The code could not be verified. Please try again.')
     } finally {
@@ -85,7 +99,7 @@ export function UserVerifyEmailPage() {
     try {
       await resendVerification(email.trim().toLowerCase())
       setNotice('If your account is awaiting confirmation, a new code will arrive shortly. Check spam too.')
-      setCooldown(45)
+      setCooldown(RESEND_COOLDOWN_SECONDS)
       setDigits(Array(CODE_LENGTH).fill(''))
       inputs.current[0]?.focus()
     } catch (cause) {

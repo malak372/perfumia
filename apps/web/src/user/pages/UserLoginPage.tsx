@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login } from '../../shared/api'
-import { clearSession, readSession, saveSession } from '../../shared/auth'
+import { login, signOutAccount } from '../../shared/api'
+import { readSession, saveSession } from '../../shared/auth'
 import { AuthLayout } from '../components/AuthLayout'
 
 function isUnverifiedError(message: string) {
@@ -27,7 +27,7 @@ export function UserLoginPage() {
     try {
       const session = await login(email.trim().toLowerCase(), password)
       saveSession(session)
-      navigate(session.user?.role === 'ADMIN' ? '/admin' : '/my-orders', { replace: true })
+      navigate(session.user?.role === 'ADMIN' ? '/admin' : '/', { replace: true })
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to sign in. Please try again.'
       setError(message)
@@ -43,8 +43,12 @@ export function UserLoginPage() {
       <h1 className="pf-auth-title">Lovely to see <em>you.</em></h1>
       <p className="pf-auth-subtitle">You're already signed in as <strong>{existing.user.name || existing.user.email}</strong>.</p>
       <div className="pf-auth-signed-actions">
-        <Link className="pf-auth-submit" to={existing.user.role === 'ADMIN' ? '/admin' : '/my-orders'}>{existing.user.role === 'ADMIN' ? 'Open admin dashboard' : 'See my orders'} <span aria-hidden="true">↗</span></Link>
-        <button className="pf-auth-text-button" type="button" onClick={() => { clearSession(); navigate('/login', { replace: true }); window.location.reload() }}>Sign out of this account</button>
+        <Link className="pf-auth-submit" to={existing.user.role === 'ADMIN' ? '/admin' : '/'}>{existing.user.role === 'ADMIN' ? 'Open admin dashboard' : 'Go to my dashboard'} <span aria-hidden="true">↗</span></Link>
+        <button className="pf-auth-text-button" type="button" onClick={async () => {
+          const revoked = await signOutAccount()
+          navigate('/', { replace: true })
+          if (!revoked) window.alert('You have signed out on this device, but server revocation could not be confirmed.')
+        }}>Sign out of this account</button>
       </div>
     </AuthLayout>
   }

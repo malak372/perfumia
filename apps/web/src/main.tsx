@@ -15,6 +15,8 @@ import './user/gift-finder-premium.css'
 import './user/auth-premium.css'
 // Gift QR recipient page keeps its own isolated luxury styles.
 import './user/gift-reveal.css'
+// Session action styles loaded after the existing storefront theme.
+import './user/sign-out.css'
 import App from './app/App'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App/></BrowserRouter></StrictMode>)
