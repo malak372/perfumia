@@ -146,18 +146,22 @@ export function validateEnv(
       'SMTP_PORT',
     );
 
+  const emailProvider = String(config['EMAIL_PROVIDER'] ?? 'smtp')
+    .trim()
+    .toLowerCase();
+  if (emailProvider !== 'smtp' && emailProvider !== 'resend') {
+    throw new Error('EMAIL_PROVIDER must be smtp or resend');
+  }
+
   if (transactionalEmailEnabled) {
-    const emailRequired = [
-      'SMTP_HOST',
-      'SMTP_USER',
-      'SMTP_PASSWORD',
-      'EMAIL_FROM_ADDRESS',
-    ];
+    const emailRequired = emailProvider === 'resend'
+      ? ['RESEND_API_KEY', 'EMAIL_FROM_ADDRESS']
+      : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM_ADDRESS'];
 
     for (const key of emailRequired) {
       if (!config[key]) {
         throw new Error(
-          `${key} is required when TRANSACTIONAL_EMAIL_ENABLED=true`,
+          `${key} is required when TRANSACTIONAL_EMAIL_ENABLED=true and EMAIL_PROVIDER=${emailProvider}`,
         );
       }
     }
@@ -193,6 +197,10 @@ export function validateEnv(
 
     TRANSACTIONAL_EMAIL_ENABLED:
       transactionalEmailEnabled,
+
+    EMAIL_PROVIDER: emailProvider,
+
+    RESEND_API_KEY: config['RESEND_API_KEY'] ?? '',
 
     SMTP_HOST:
       config['SMTP_HOST'] ?? '',

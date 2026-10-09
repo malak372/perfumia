@@ -45,7 +45,7 @@ export class AuthService {
     private readonly email: EmailService,
   ) {}
 
-  /** Supabase issues the OTP; PERFUMIA sends it using its own SMTP transport. */
+  /** Supabase issues the OTP; PERFUMIA sends it through the configured email provider. */
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
     const existingProfile = await this.prisma.db.orm.public.User.first({ email });
@@ -69,7 +69,7 @@ export class AuthService {
     }
 
     // generateLink does NOT send via Supabase SMTP. It creates the auth account
-    // and gives us the OTP to deliver with our own Nodemailer transporter.
+    // and gives us the OTP to deliver with the configured backend delivery provider.
     const { data, error } = await this.supabase.adminClient.auth.admin.generateLink({
       type: 'signup',
       email,
