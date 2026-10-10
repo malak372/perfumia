@@ -1,4 +1,4 @@
-import { clearSession, readSession } from './auth'
+import { clearSession, readSession, saveSession } from './auth'
 import type {
   AdminDashboardResponse,
   AdminPerfumePayload,
@@ -12,22 +12,98 @@ import type {
   TrackingOrder,
 } from './types'
 
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '')
+// A single API origin must be used by Vite. Keep a useful fallback for older
+// installations that mistakenly comma-separated local and deployed origins.
+const configuredUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const origins = configuredUrl.split(',').map((value: string) => value.trim()).filter(Boolean)
+const localSite = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+const chosenOrigin = origins.length === 1 ? origins[0] :
+  (localSite ? origins.find((value: string) => /localhost|127\.0\.0\.1/.test(value)) :
+    origins.find((value: string) => /^https:\/\//.test(value) && !/localhost|127\.0\.0\.1/.test(value))) || origins[0]
+const API_URL = chosenOrigin.replace(/\/+$/, '')
 type RequestOptions = RequestInit & { token?: string; guestToken?: string }
+type RefreshedTokens = { accessToken: string; refreshToken: string; expiresAt?: number }
+let activeRefresh: Promise<string> | null = null
+
+/** One refresh for all simultaneous requests; never log out on a network error. */
+async function renewAccessToken(): Promise<string> {
+  if (activeRefresh) return activeRefresh
+  activeRefresh = (async () => {
+    const initial = readSession()
+    if (!initial?.refreshToken) {
+      if (initial?.accessToken) clearSession()
+      throw new Error('Your session has expired. Please sign in again.')
+    }
+    let response: Response
+    try {
+      response = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: initial.refreshToken }),
+      })
+    } catch {
+      throw new Error('Could not contact PERFUMIA to renew your session. Please check your connection and retry.')
+    }
+    if (!response.ok) {
+      if (response.status === 400 || response.status === 401) {
+        // Do not erase a newer login/refresh performed in another tab.
+        if (readSession()?.refreshToken === initial.refreshToken) clearSession()
+        throw new Error('Your session has expired. Please sign in again.')
+      }
+      throw new Error('Unable to renew your session right now. Please try again shortly.')
+    }
+    const refreshed = await response.json() as RefreshedTokens
+    if (!refreshed?.accessToken || !refreshed.refreshToken) throw new Error('The session renewal response was incomplete.')
+    const current = readSession()
+    if (current?.refreshToken === initial.refreshToken) {
+      saveSession({ ...current, accessToken: refreshed.accessToken,
+        refreshToken: refreshed.refreshToken, expiresAt: refreshed.expiresAt })
+      return refreshed.accessToken
+    }
+    // Another session has replaced this one while the refresh request was running.
+    if (current?.accessToken) return current.accessToken
+    throw new Error('The session changed. Please sign in again.')
+  })()
+  try { return await activeRefresh } finally { activeRefresh = null }
+}
+
+/** Refresh only when the server-issued expiry is approaching (epoch seconds). */
+export async function ensureFreshSession(): Promise<void> {
+  const session = readSession()
+  if (!session?.accessToken || !session.expiresAt) return
+  if (session.expiresAt * 1000 <= Date.now() + 60_000) await renewAccessToken()
+}
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { token, guestToken, headers, body, ...rest } = options
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
-  const response = await fetch(`${API_URL}${path}`, {
-    ...rest,
-    body,
+  // The caller captured the bearer token before await. Prefer its freshly rotated
+  // counterpart only when it still belongs to the same account.
+  const sessionBefore = readSession()
+  const belongsToSession = !!token && token === sessionBefore?.accessToken
+  let bearer = token
+  if (belongsToSession) {
+    await ensureFreshSession()
+    const latest = readSession()
+    bearer = latest?.user.id === sessionBefore?.user.id ? latest?.accessToken : undefined
+    if (!bearer) throw new Error('Please sign in to continue.')
+  }
+  const send = (accessToken?: string) => fetch(`${API_URL}${path}`, {
+    ...rest, body,
     headers: {
       ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(guestToken ? { 'X-Guest-Token': guestToken } : {}),
       ...(headers || {}),
     },
   })
+  let response = await send(bearer)
+  // A valid access token can be revoked early. Attempt a single refresh on 401.
+  if (response.status === 401 && belongsToSession && readSession()?.user.id === sessionBefore?.user.id) {
+    const latest = readSession()
+    const replacement = latest?.accessToken && latest.accessToken !== bearer
+      ? latest.accessToken : await renewAccessToken()
+    response = await send(replacement)
+  }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const message = Array.isArray(data?.message)
@@ -54,7 +130,7 @@ export const getRecommendations = (payload: RecommendationRequest) =>
 export const createGuestOrder = (payload: CreateOrderRequest, guestToken?: string) =>
   request<CreatedOrder>('/user/orders', {
     method: 'POST', token: userToken(), guestToken, body: JSON.stringify(payload),
-  })
+  }).then(order => { window.dispatchEvent(new Event('perfumia-orders-updated')); return order })
 
 export const uploadGiftVoice = (orderId: string, file: File, guestToken?: string) => {
   const form = new FormData()
@@ -68,8 +144,120 @@ export const uploadGiftVoice = (orderId: string, file: File, guestToken?: string
 export const trackOrder = (token: string) =>
   request<TrackingOrder>(`/track/${encodeURIComponent(token)}`)
 
+export const cancelUserOrder = (id: string) =>
+  request<unknown>(`/user/orders/${encodeURIComponent(id)}/cancel`, { method: 'PATCH', token: userToken() })
+
 export const listUserOrders = () =>
-  request<TrackingOrder[]>('/user/orders', { token: userToken() })
+  request<unknown>('/user/orders', { token: userToken() }).then(result => unwrapItems<TrackingOrder>(result, 'orders'))
+
+// Existing authenticated customer endpoints; the session token is never exposed to the UI.
+export interface SupportTicket {
+  id: string
+  ticketNumber?: string
+  subject: string
+  category?: string
+  status: string
+  message: string
+  orderId?: string | null
+  createdAt: string
+  updatedAt?: string
+  adminReply?: string | null
+  reply?: string | null
+}
+export interface CustomerInvoice {
+  id: string
+  invoiceNumber?: string
+  orderId?: string | null
+  orderNumber?: string | null
+  status?: string
+  amount?: number | string | null
+  total?: number | string | null
+  subtotal?: number | string | null
+  currency?: string | null
+  createdAt?: string
+  issuedAt?: string | null
+  paidAt?: string | null
+  order?: { id?: string; orderNumber?: string; unitPrice?: number | string; status?: string } | null
+}
+
+/** Handle either an array or a paginated NestJS response without synthesizing records. */
+export function unwrapItems<T>(value: unknown, key: string): T[] {
+  if (Array.isArray(value)) return value as T[]
+  if (!value || typeof value !== 'object') return []
+  const record = value as Record<string, unknown>
+  for (const candidate of [record[key], record.items, record.data, record.results]) {
+    if (Array.isArray(candidate)) return candidate as T[]
+    if (candidate && typeof candidate === 'object') {
+      const nested = candidate as Record<string, unknown>
+      if (Array.isArray(nested[key])) return nested[key] as T[]
+      if (Array.isArray(nested.items)) return nested.items as T[]
+    }
+  }
+  return []
+}
+
+export const listSupportTickets = () =>
+  request<unknown>('/user/support', { token: userToken() }).then(result => unwrapItems<SupportTicket>(result, 'tickets'))
+export function unwrapItem<T>(value: unknown, key: string): T {
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    if (record[key] && typeof record[key] === 'object') return record[key] as T
+    if (record.data && typeof record.data === 'object') {
+      const data = record.data as Record<string, unknown>
+      if (data[key] && typeof data[key] === 'object') return data[key] as T
+      return record.data as T
+    }
+  }
+  return value as T
+}
+export const getSupportTicket = (id: string) =>
+  request<unknown>(`/user/support/${encodeURIComponent(id)}`, { token: userToken() }).then(value => unwrapItem<SupportTicket>(value, 'ticket'))
+export const createSupportTicket = (payload: { subject: string; category: string; message: string; orderId?: string }) =>
+  request<unknown>('/user/support', { method: 'POST', token: userToken(), body: JSON.stringify(payload) }).then(value => unwrapItem<SupportTicket>(value, 'ticket'))
+export const listUserInvoices = () =>
+  request<unknown>('/user/invoices', { token: userToken() }).then(result => unwrapItems<CustomerInvoice>(result, 'invoices'))
+export const getUserInvoice = (id: string) =>
+  request<unknown>(`/user/invoices/${encodeURIComponent(id)}`, { token: userToken() }).then(value => unwrapItem<CustomerInvoice>(value, 'invoice'))
+
+// Signed-in customer profile and notification endpoints (NestJS user modules).
+export interface CustomerPreferences {
+  emailNotifications?: boolean
+  pushNotifications?: boolean
+  orderUpdates?: boolean
+  paymentUpdates?: boolean
+  supportUpdates?: boolean
+  marketingNotifications?: boolean
+  language?: 'en' | 'ar'
+}
+export interface CustomerProfile {
+  id: string
+  name?: string | null
+  email: string
+  role?: string
+  createdAt?: string
+  settings?: CustomerPreferences | null
+}
+export interface CustomerNotification {
+  id: string
+  title: string
+  message: string
+  type: 'ORDER' | 'PAYMENT' | 'SUPPORT' | 'SYSTEM' | 'PROMOTION' | string
+  read: boolean
+  createdAt: string
+  orderId?: string | null
+}
+export const getCustomerProfile = () =>
+  request<CustomerProfile>('/user/profile', { token: userToken() })
+export const updateCustomerProfile = (name: string) =>
+  request<CustomerProfile>('/user/profile', { method: 'PATCH', token: userToken(), body: JSON.stringify({ name }) })
+export const updateCustomerPreferences = (settings: CustomerPreferences) =>
+  request<CustomerPreferences>('/user/profile/settings', { method: 'PATCH', token: userToken(), body: JSON.stringify(settings) })
+export const listCustomerNotifications = () =>
+  request<unknown>('/user/notifications', { token: userToken() }).then(result => unwrapItems<CustomerNotification>(result, 'notifications'))
+export const markCustomerNotificationRead = (id: string) =>
+  request<unknown>(`/user/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH', token: userToken() })
+export const markAllCustomerNotificationsRead = () =>
+  request<unknown>('/user/notifications/read-all', { method: 'PATCH', token: userToken() })
 
 export interface PublicGift {
   recipientName: string | null
@@ -85,6 +273,9 @@ export const sendContactMessage = (payload: { name: string; email: string; subje
   request<unknown>('/contact', {
     method: 'POST', token: userToken(), body: JSON.stringify(payload),
   })
+
+export const changeCustomerPassword = (currentPassword: string, newPassword: string) =>
+  request<{success: boolean; message?: string}>('/auth/change-password', { method: 'POST', token: userToken(), body: JSON.stringify({ currentPassword, newPassword }) })
 
 export const login = (email: string, password: string) =>
   request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })

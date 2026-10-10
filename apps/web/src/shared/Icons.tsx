@@ -26,3 +26,8 @@ export const Edit = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><path d="
 export const Upload = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>
 export const LogOut = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/></svg>
 export const MenuDots = (p:P) => <svg viewBox="0 0 24 24" fill="currentColor" {...p}><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+
+export const Bell = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>
+export const Settings = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><circle cx="12" cy="12" r="3.25"/><path d="M9.2 3.7h5.6l.8 2.2 1.5.9 2.3-.4 2.5 4.6-1.6 1.8v1.7l1.6 1.8-2.5 4.6-2.3-.4-1.5.9-.8 2.2H9.2l-.8-2.2-1.5-.9-2.3.4-2.5-4.6 1.6-1.8v-1.7l-1.6-1.8 2.5-4.6 2.3.4 1.5-.9.8-2.2Z" transform="translate(0 -1.5) scale(1 .94)"/></svg>
+export const ChevronDown = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><path d="m6 9 6 6 6-6"/></svg>
+export const CalendarIcon = (p:P) => <svg viewBox="0 0 24 24" {...base} {...p}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
