@@ -71,7 +71,7 @@ export function BinsPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--bins">
       <PageHeader title="Storage bins" description="Configure the physical rack positions used by the automated retrieval system." actions={<Button onClick={() => setOpen(true)}><Plus size={16} /> Add bin</Button>} />
       <Card>
         <FilterBar>

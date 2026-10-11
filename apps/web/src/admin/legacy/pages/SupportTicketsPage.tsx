@@ -64,7 +64,7 @@ export function SupportTicketsPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--support-tickets">
       <PageHeader title="Support tickets" description="Review customer issues, reply from the admin side, and control ticket resolution." />
       <Card>
         <FilterBar><SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search ticket, subject, email…" /><select value={params.status} onChange={(e) => patchParams({ status: e.target.value, page: 1 })}><option value="">All statuses</option>{SUPPORT_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></FilterBar>

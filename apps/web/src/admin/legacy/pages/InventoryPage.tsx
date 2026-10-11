@@ -69,7 +69,7 @@ export function InventoryPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--inventory">
       <PageHeader title="Inventory" description="Track physical stock and reserved quantities across the automated 4×4 storage rack." />
       <Card>
         <FilterBar>

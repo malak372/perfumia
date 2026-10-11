@@ -51,7 +51,7 @@ export function UsersPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--users">
       <PageHeader title="Users" description="Manage customer accounts, roles, deleted accounts, and authentication locks." actions={<Button variant="secondary"><ShieldCheck size={16} /> Admin protected</Button>} />
       <Card>
         <FilterBar>

@@ -262,6 +262,7 @@ export class AdminQrCodesService {
         entries,
         dto.widthCm,
         dto.heightCm,
+        dto.backgroundColor ?? '#F3C1C7',
       );
 
     await this.prisma.db.transaction(async (tx) => {
@@ -476,6 +477,70 @@ export class AdminQrCodesService {
   }
 
   /**
+   * Safe physical QR removal. Atomic conditional DELETE ensures a token
+   * cannot be deleted if the hardware associates it at the same moment.
+   * Check both directions of the relation to avoid dangling gift links.
+   */
+  async remove(rawToken: string) {
+    const token = this.normalizeToken(rawToken);
+    return this.prisma.db.transaction(async (tx) => {
+      const qr = await tx.orm.public.QrCode.first({ token });
+      if (!qr) throw new NotFoundException('QR code not found');
+      if (qr.giftId || qr.assignedAt) {
+        throw new ConflictException('Assigned QR codes cannot be deleted');
+      }
+      const gift = await tx.orm.public.GiftMessage.first({ qrToken: token });
+      if (gift) {
+        throw new ConflictException('This QR is linked to a gift message and cannot be deleted');
+      }
+      const plan = this.prisma.db.raw.sql`
+        DELETE FROM "qrCode"
+        WHERE "id" = CAST(${qr.id} AS uuid)
+          AND "giftId" IS NULL
+          AND "assignedAt" IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM "giftMessage"
+            WHERE "qrToken" = CAST(${token} AS uuid)
+          )
+      `.affectedCount().build();
+      const { affectedRows } = await tx.execute(plan);
+      if (affectedRows !== 1) {
+        throw new ConflictException('QR code was linked or changed; deletion cancelled');
+      }
+      return { success: true, deletedToken: token };
+    });
+  }
+
+  /** Batch deletion shares the same protection as individual deletion. */
+  async removeBatch(rawTokens: string[]) {
+    const tokens = [...new Set(rawTokens.map((token) => this.normalizeToken(token)))];
+    const deleted: string[] = [];
+    const failed: Array<{ token: string; message: string }> = [];
+
+    // Each deletion runs in its own atomic transaction so a protected QR
+    // cannot prevent other eligible QR codes from being removed.
+    for (const token of tokens) {
+      try {
+        await this.remove(token);
+        deleted.push(token);
+      } catch (error) {
+        failed.push({
+          token,
+          message: error instanceof Error ? error.message : 'Could not delete QR code',
+        });
+      }
+    }
+
+    return {
+      success: failed.length === 0,
+      deletedCount: deleted.length,
+      failedCount: failed.length,
+      deleted,
+      failed,
+    };
+  }
+
+  /**
    * Builds a print-ready PDF matching the approved PERFUMIA box style:
    * blush background, gold frame/lotus/typography, central black QR, and
    * "SCAN YOUR GIFT". Each QR receives its own exact-size page.
@@ -487,6 +552,7 @@ export class AdminQrCodesService {
     }>,
     widthCm: number,
     heightCm: number,
+    backgroundColor: string,
   ): Promise<Buffer> {
     const width =
       this.cmToPoints(
@@ -568,7 +634,7 @@ export class AdminQrCodesService {
         );
 
       const blush =
-        '#F3C1C7';
+        backgroundColor;
       const gold =
         '#B8873B';
       const black =

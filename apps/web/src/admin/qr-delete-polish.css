@@ -1,0 +1,77 @@
+/* PERFUMIA QR bulk-selection toolbar: specific to QR page only. */
+.admin-identity--qr-codes .card .qr-delete-toolbar {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  margin: 14px 16px 16px !important;
+  padding: 13px 17px !important;
+  background: linear-gradient(110deg, #fff0f6, #fffafd) !important;
+  border: 1px solid #efc8da !important;
+  border-radius: 15px !important;
+  color: #75334f !important;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-selection-copy,
+.admin-identity--qr-codes .qr-delete-toolbar .qr-selection-actions {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  min-width: 0;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-selection-count {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 12px !important;
+  background: #f6cade !important;
+  color: #882d59 !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-selection-label {
+  color: #78334f !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em !important;
+  line-height: 1.5 !important;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-clear-button {
+  appearance: none !important;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 9px 12px !important;
+  color: #9b6078 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-bulk-delete-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 9px !important;
+  appearance: none !important;
+  background: #9a3765 !important;
+  border: 1px solid #9a3765 !important;
+  border-radius: 11px !important;
+  padding: 10px 16px !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  cursor: pointer;
+}
+.admin-identity--qr-codes .qr-delete-toolbar .qr-bulk-delete-button:hover {
+  background: #7d2b52 !important;
+}
+@media (max-width: 680px) {
+ .admin-identity--qr-codes .card .qr-delete-toolbar {flex-wrap:wrap !important;margin:12px !important;padding:12px !important}
+ .admin-identity--qr-codes .qr-delete-toolbar .qr-selection-actions {width:100%;justify-content:space-between}
+}

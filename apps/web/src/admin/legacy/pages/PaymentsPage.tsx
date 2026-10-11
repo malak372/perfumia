@@ -1,5 +1,7 @@
 // @ts-nocheck
 import { useCallback } from 'react';
+import { CreditCard, Clock3, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { StatCard } from '../components/ui/StatCard';
 import { adminApi } from '../api/admin.api';
 import { ErrorState } from '../components/common/ErrorState';
 import { FilterBar } from '../components/common/FilterBar';
@@ -27,9 +29,16 @@ export function PaymentsPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--payments">
       <PageHeader title="Payments" description="Read-only payment monitoring with provider and order context from the backend." />
+      <div className="stats-grid" aria-label="Current page payment summary">
+        <StatCard icon={CreditCard} label="Visible payments" value={rows.length} hint="Loaded on this page" />
+        <StatCard icon={CheckCircle2} label="Paid" value={rows.filter(r => String(r.status).toUpperCase() === 'PAID').length} hint="Within visible results" tone="green" />
+        <StatCard icon={Clock3} label="Pending" value={rows.filter(r => ['PENDING','PROCESSING'].includes(String(r.status).toUpperCase())).length} hint="Within visible results" tone="gold" />
+        <StatCard icon={AlertTriangle} label="Failed" value={rows.filter(r => String(r.status).toUpperCase() === 'FAILED').length} hint="Within visible results" tone="rose" />
+      </div>
       <Card>
+        <div className="card-heading"><div><p className="eyebrow">TRANSACTIONS</p><h3>Payment records</h3><p className="page-description">Live payment information from your backend</p></div></div>
         <FilterBar>
           <SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search payment or order…" />
           <select value={params.status} onChange={(e) => patchParams({ status: e.target.value, page: 1 })}><option value="">All statuses</option><option>PAID</option><option>PENDING</option><option>PROCESSING</option><option>FAILED</option><option>REFUNDED</option><option>PARTIALLY_REFUNDED</option></select>

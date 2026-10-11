@@ -1,6 +1,8 @@
 import {
   IsInt,
   IsNumber,
+  IsOptional,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -33,4 +35,8 @@ export class GenerateQrBatchDto {
   @Min(8)
   @Max(100)
   heightCm!: number;
+
+  @IsOptional()
+  @Matches(/^#[0-9a-fA-F]{6}$/)
+  backgroundColor?: string;
 }

@@ -42,7 +42,7 @@ export function OrdersPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--orders">
       <PageHeader title="Orders" description="Monitor customer orders and control allowed backend status transitions." actions={<button className="icon-button" onClick={reload} title="Refresh"><RefreshCw size={17} /></button>} />
       <Card>
         <FilterBar>
