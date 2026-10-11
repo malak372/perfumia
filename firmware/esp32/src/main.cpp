@@ -2,14 +2,24 @@
 
 void setup() {
   Serial.begin(115200);
-
   delay(1000);
 
-  Serial.println("PERFUMIA ESP32 started");
+  Serial.println("PERFUMIA ESP32 READY");
 }
 
 void loop() {
-  Serial.println("ESP32 is alive");
 
-  delay(2000);
+  if (Serial.available() > 0) {
+
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+
+    if (command == "PING") {
+      Serial.println("PONG");
+    }
+    else {
+      Serial.println("UNKNOWN COMMAND");
+    }
+
+  }
 }
