@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react'
 
 type Props = Omit<SVGProps<SVGSVGElement>, 'name'> & { size?: number }
-export type IconName = 'AlertTriangle' | 'ArrowDownToLine' | 'Bell' | 'Boxes' | 'BrainCircuit' | 'ChevronDown' | 'ChevronLeft' | 'ChevronRight' | 'CircleDollarSign' | 'Eye' | 'EyeOff' | 'FileDown' | 'Gauge' | 'Gift' | 'Headphones' | 'ImagePlus' | 'Link2Off' | 'LockKeyhole' | 'LogOut' | 'Mail' | 'Menu' | 'MessageSquareReply' | 'PackageCheck' | 'PackageSearch' | 'Pencil' | 'Plus' | 'Power' | 'PowerOff' | 'QrCode' | 'RefreshCw' | 'Reply' | 'RotateCcw' | 'Search' | 'Settings' | 'ShieldCheck' | 'ShoppingBag' | 'SlidersHorizontal' | 'Sparkles' | 'Trash2' | 'Unlock' | 'Users' | 'Warehouse' | 'X' | 'XCircle'
+export type IconName = 'AlertTriangle' | 'ArrowDownToLine' | 'Bell' | 'Boxes' | 'BrainCircuit' | 'ChevronDown' | 'ChevronLeft' | 'ChevronRight' | 'CheckCircle2' | 'CircleDollarSign' | 'Clock3' | 'CreditCard' | 'Eye' | 'EyeOff' | 'FileDown' | 'Gauge' | 'Gift' | 'Headphones' | 'ImagePlus' | 'Link2Off' | 'LockKeyhole' | 'LogOut' | 'Mail' | 'Menu' | 'MessageSquareReply' | 'PackageCheck' | 'PackageSearch' | 'Pencil' | 'Plus' | 'Power' | 'PowerOff' | 'QrCode' | 'RefreshCw' | 'Reply' | 'RotateCcw' | 'Search' | 'Settings' | 'ShieldCheck' | 'ShoppingBag' | 'SlidersHorizontal' | 'Sparkles' | 'Trash2' | 'Unlock' | 'Users' | 'Warehouse' | 'X' | 'XCircle'
 
 const icons: Record<IconName, string> = {
   AlertTriangle: '<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 4h.01"/>',
@@ -12,6 +12,9 @@ const icons: Record<IconName, string> = {
   ChevronDown: '<path d="m6 9 6 6 6-6"/>',
   ChevronLeft: '<path d="m15 6-6 6 6 6"/>',
   ChevronRight: '<path d="m9 6 6 6-6 6"/>',
+  CheckCircle2: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
+  Clock3: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/>',
+  CreditCard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   CircleDollarSign: '<circle cx="12" cy="12" r="9"/><path d="M15 8H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H9m3-15v2m0 14v-2"/>',
   Eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   EyeOff: '<path d="M3 3 21 21M2 12s4-7 10-7 10 7 10 7a16 16 0 0 1-3 4M9 18a11 11 0 0 1-7-6"/>',
@@ -61,6 +64,9 @@ export const BrainCircuit = (props: Props) => <LegacyIcon name="BrainCircuit" {.
 export const ChevronDown = (props: Props) => <LegacyIcon name="ChevronDown" {...props} />
 export const ChevronLeft = (props: Props) => <LegacyIcon name="ChevronLeft" {...props} />
 export const ChevronRight = (props: Props) => <LegacyIcon name="ChevronRight" {...props} />
+export const CheckCircle2 = (props: Props) => <LegacyIcon name="CheckCircle2" {...props} />
+export const Clock3 = (props: Props) => <LegacyIcon name="Clock3" {...props} />
+export const CreditCard = (props: Props) => <LegacyIcon name="CreditCard" {...props} />
 export const CircleDollarSign = (props: Props) => <LegacyIcon name="CircleDollarSign" {...props} />
 export const Eye = (props: Props) => <LegacyIcon name="Eye" {...props} />
 export const EyeOff = (props: Props) => <LegacyIcon name="EyeOff" {...props} />
