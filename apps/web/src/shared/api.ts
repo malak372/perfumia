@@ -12,15 +12,23 @@ import type {
   TrackingOrder,
 } from './types'
 
-// A single API origin must be used by Vite. Keep a useful fallback for older
-// installations that mistakenly comma-separated local and deployed origins.
-const configuredUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000'
-const origins = configuredUrl.split(',').map((value: string) => value.trim()).filter(Boolean)
-const localSite = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
-const chosenOrigin = origins.length === 1 ? origins[0] :
-  (localSite ? origins.find((value: string) => /localhost|127\.0\.0\.1/.test(value)) :
-    origins.find((value: string) => /^https:\/\//.test(value) && !/localhost|127\.0\.0\.1/.test(value))) || origins[0]
-const API_URL = chosenOrigin.replace(/\/+$/, '')
+// The frontend is deployed on Firebase, while NestJS runs on Railway.
+// Vite may inject a local-only VITE_API_URL from CI or an old .env file:
+// never use localhost as the API from a public HTTPS website.
+const PRODUCTION_API_URL = 'https://perfumia-production.up.railway.app'
+const LOCAL_API_URL = 'http://localhost:3000'
+const configuredOrigins = String(import.meta.env.VITE_API_URL || '')
+  .split(',')
+  .map((value: string) => value.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+const localSite = typeof window !== 'undefined' &&
+  /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+const isLocalOrigin = (url: string) => /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(url)
+const remoteOrigin = configuredOrigins.find((url: string) => /^https:\/\//i.test(url) && !isLocalOrigin(url))
+const localOrigin = configuredOrigins.find(isLocalOrigin)
+// Local development keeps using the local backend, and production uses HTTPS.
+const API_URL = localSite ? (localOrigin || remoteOrigin || LOCAL_API_URL)
+  : (remoteOrigin || PRODUCTION_API_URL)
 type RequestOptions = RequestInit & { token?: string; guestToken?: string }
 type RefreshedTokens = { accessToken: string; refreshToken: string; expiresAt?: number }
 let activeRefresh: Promise<string> | null = null
@@ -100,7 +108,16 @@ export async function fetchWithSession(path: string, options: RequestOptions = {
       ...(headers || {}),
     },
   })
-  let response = await send(bearer)
+  let response: Response
+  try {
+    response = await send(bearer)
+  } catch (cause) {
+    // Fetch's generic "Failed to fetch" covers offline, DNS, and CORS errors.
+    if (cause instanceof TypeError) {
+      throw new Error('Could not reach the PERFUMIA server. Check your internet connection and the API/CORS configuration.')
+    }
+    throw cause
+  }
   if (response.status === 401 && belongsToSession && readSession()?.user.id === sessionBefore?.user.id) {
     // The token may have been rotated by another request while this one ran.
     const latest = readSession()
