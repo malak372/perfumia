@@ -42,7 +42,16 @@ function CustomerGuard({ children }: { children: ReactNode }) {
   return session?.user.role === 'USER' ? <>{children}</> : <Navigate to="/login" replace/>
 }
 
-function AdminGuard() {return isAdminSession() ? <AdminLayout/> : <Navigate to="/admin/login" replace/>}
+function AdminGuard() {
+  const [session, setSession] = useState(readSession)
+  useEffect(() => {
+    const sync = () => setSession(readSession())
+    window.addEventListener('perfumia-auth-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('perfumia-auth-changed', sync); window.removeEventListener('storage', sync) }
+  }, [])
+  return session?.user.role === 'ADMIN' ? <AdminLayout/> : <Navigate to="/admin/login" replace/>
+}
 
 export default function App() {
   useEffect(() => {
@@ -50,8 +59,9 @@ export default function App() {
     refresh()
     const onFocus = () => { if (document.visibilityState === 'visible') refresh() }
     window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
     document.addEventListener('visibilitychange', onFocus)
-    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onFocus) }
+    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', onFocus) }
   }, [])
   return <Routes>
     <Route path="/" element={<UserHomePage/>}/>

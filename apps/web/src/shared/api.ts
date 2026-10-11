@@ -73,11 +73,15 @@ export async function ensureFreshSession(): Promise<void> {
   if (session.expiresAt * 1000 <= Date.now() + 60_000) await renewAccessToken()
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/**
+ * Shared authenticated transport for both current and legacy pages.
+ * It refreshes a saved session before expiration and retries one 401 once.
+ * A temporary network outage does not remove the saved login.
+ */
+export async function fetchWithSession(path: string, options: RequestOptions = {}): Promise<Response> {
   const { token, guestToken, headers, body, ...rest } = options
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
-  // The caller captured the bearer token before await. Prefer its freshly rotated
-  // counterpart only when it still belongs to the same account.
+  // The caller may have captured its token before an async refresh happened.
   const sessionBefore = readSession()
   const belongsToSession = !!token && token === sessionBefore?.accessToken
   let bearer = token
@@ -97,13 +101,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     },
   })
   let response = await send(bearer)
-  // A valid access token can be revoked early. Attempt a single refresh on 401.
   if (response.status === 401 && belongsToSession && readSession()?.user.id === sessionBefore?.user.id) {
+    // The token may have been rotated by another request while this one ran.
     const latest = readSession()
     const replacement = latest?.accessToken && latest.accessToken !== bearer
       ? latest.accessToken : await renewAccessToken()
     response = await send(replacement)
   }
+  return response
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await fetchWithSession(path, options)
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const message = Array.isArray(data?.message)
