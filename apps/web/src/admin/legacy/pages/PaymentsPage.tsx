@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { useCallback } from 'react';
-import { CreditCard, Clock3, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CreditCard, Clock3, CheckCircle2, AlertTriangle } from '../icons';
 import { StatCard } from '../components/ui/StatCard';
 import { adminApi } from '../api/admin.api';
 import { ErrorState } from '../components/common/ErrorState';

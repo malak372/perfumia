@@ -1,5 +1,5 @@
-import '../../qr-delete-polish.css';
 // @ts-nocheck
+import '../../qr-delete-polish.css';
 import { useCallback, useState } from 'react';
 import { FileDown, QrCode, Trash2 } from '../icons';
 import { adminApi } from '../api/admin.api';
