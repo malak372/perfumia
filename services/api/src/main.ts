@@ -53,16 +53,18 @@ async function bootstrap() {
     helmet(),
   );
 
-  const allowedOrigins =
-    (
-      config.get<string>(
-        'CORS_ORIGINS',
-        'http://localhost:5173',
-      ) ?? ''
-    )
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean);
+  // Only explicitly trusted frontends may call the public API.
+  // Always include the published PERFUMIA Firebase domains even if an old
+  // Railway CORS_ORIGINS setting contains only the localhost development URL.
+  const allowedOrigins = new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://perfumia-336c3.web.app',
+    'https://perfumia-336c3.firebaseapp.com',
+    ...(
+      config.get<string>('CORS_ORIGINS', '') ?? ''
+    ).split(',').map((origin) => origin.trim()).filter(Boolean),
+  ]);
 
   app.enableCors({
     origin: (
@@ -75,7 +77,7 @@ async function bootstrap() {
       }
 
       if (
-        allowedOrigins.includes(
+        allowedOrigins.has(
           origin,
         )
       ) {

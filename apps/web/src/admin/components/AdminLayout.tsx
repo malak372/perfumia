@@ -1,5 +1,5 @@
 
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { clearSession, readSession } from '../../shared/auth'
 import { LogOut } from '../../shared/Icons'
 import { LegacyIcon, type IconName } from '../legacy/icons'
@@ -36,13 +36,13 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/">
+        <Link className="admin-brand" to="/admin" aria-label="PERFUMIA admin dashboard">
           <span className="atelier-brand-symbol">✿</span>
           <div>
             <strong>PERFUMIA</strong>
             <small>THE FRAGRANCE ATELIER</small>
           </div>
-        </a>
+        </Link>
 
         <div className="atelier-nav-caption">THE ATELIER <span>✧</span></div>
         <nav aria-label="Admin navigation">
