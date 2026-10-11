@@ -73,6 +73,8 @@ export const adminApi = {
     one: (token) => get(`/admin/qr-codes/${token}`),
     assign: (token, orderId) => patch(`/admin/qr-codes/${token}/assign`, { orderId }),
     unassign: (token) => patch(`/admin/qr-codes/${token}/unassign`, {}),
+    remove: (token) => del(`/admin/qr-codes/${encodeURIComponent(token)}`),
+    removeBatch: (tokens) => post('/admin/qr-codes/batch/delete', { tokens }),
     generatePdf: async (body) =>
       http.post('/admin/qr-codes/batch/pdf', body, { responseType: 'blob' }),
   },

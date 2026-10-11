@@ -63,7 +63,7 @@ export function ContactMessagesPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--contact-messages">
       <PageHeader title="Contact messages" description="Handle messages sent through the public PERFUMIA contact experience." />
       <Card>
         <FilterBar><SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search sender, subject, message…" /><select value={params.status} onChange={(e) => patchParams({ status: e.target.value, page: 1 })}><option value="">All statuses</option>{CONTACT_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></FilterBar>

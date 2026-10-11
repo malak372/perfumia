@@ -67,7 +67,7 @@ export function SystemSettingsPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--system-settings">
       <PageHeader title="System settings" description="Edit backend system configuration without mixing settings logic into page components." />
       <Card>
         <FilterBar><SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search settings" /></FilterBar>

@@ -3,8 +3,10 @@ import type {
 } from 'express';
 
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -69,6 +71,21 @@ export class AdminQrCodesController {
     return this.service.findAll(
       query,
     );
+  }
+
+  /** Delete selected unused QR codes through a single API request. */
+  @Post('batch/delete')
+  async removeBatch(@Body() body: { tokens?: unknown }) {
+    if (
+      !body ||
+      !Array.isArray(body.tokens) ||
+      body.tokens.length < 1 ||
+      body.tokens.length > 100 ||
+      body.tokens.some((token) => typeof token !== 'string')
+    ) {
+      throw new BadRequestException('Provide between 1 and 100 QR tokens');
+    }
+    return this.service.removeBatch(body.tokens as string[]);
   }
 
   @Get(':token')
@@ -141,6 +158,12 @@ export class AdminQrCodesController {
       token,
       dto.orderId,
     );
+  }
+
+  /** Permanently deletes only unused, unlinked QR tokens. */
+  @Delete(':token')
+  remove(@Param('token') token: string) {
+    return this.service.remove(token);
   }
 
   /**

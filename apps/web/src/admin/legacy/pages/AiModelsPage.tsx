@@ -66,7 +66,7 @@ export function AiModelsPage() {
   ];
 
   return (
-    <div className="page-stack">
+    <div className="page-stack admin-identity admin-identity--ai-models">
       <PageHeader title="AI models" description="Configure the model registry used by PERFUMIA recommendation and text-generation workflows." actions={<Button onClick={() => setOpen(true)}><Plus size={16} /> Add model</Button>} />
       <Card>
         <FilterBar><SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search model or provider" /><select value={params.status} onChange={(e) => patchParams({ status: e.target.value, page: 1 })}><option value="">All states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></FilterBar>
