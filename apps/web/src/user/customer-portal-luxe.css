@@ -1,0 +1,367 @@
+/* PERFUMIA / Atelier Edition — signed-in experience only. Legacy guest + admin CSS remain intact. */
+.user-app.pf-customer-portal{--pf-ink:#38272e;--pf-wine:#5b3045;--pf-plum:#6f4053;--pf-berry:#985568;--pf-gold:#b39267;--pf-cream:#fcfaf7;--pf-line:#eae0da;--pf-muted:#89777c;background:#fbfaf8;color:var(--pf-ink);font-family:'DM Sans',Arial,sans-serif}
+.user-app.pf-customer-portal :is(button,a,input,select,textarea):focus-visible{outline:3px solid #d8a872;outline-offset:3px}
+.user-app.pf-customer-portal ::selection{color:#fff;background:#985568}
+.user-app.pf-customer-portal .pf-member-ribbon{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:34px;padding:5px max(24px,5vw);background:#472b38;color:#f0dfd6;font-size:9px;font-weight:650;letter-spacing:.14em}
+.user-app.pf-customer-portal .pf-member-ribbon>span:nth-child(2){opacity:.67;letter-spacing:.035em;font-weight:400;font-size:10px}
+.user-app.pf-customer-portal .pf-member-ribbon>span:nth-child(2)>span{color:#cfa578;margin-left:9px}
+.user-app.pf-customer-portal .pf-member-ribbon>a{display:flex;align-items:center;gap:8px;text-decoration:none;color:#f8e5cb;font-size:9px;white-space:nowrap}
+.user-app.pf-customer-portal .pf-member-ribbon>a svg{width:12px;height:12px}
+.user-app.pf-customer-portal .pf-ribbon-star{color:#f2c894;margin-right:6px;font-size:12px}
+.user-app.pf-customer-portal .site-header.pf-portal-header{height:82px;padding:0 max(24px,5vw);border-bottom:1px solid #ece5df;background:rgba(255,253,250,.97);box-shadow:0 6px 32px rgba(52,26,33,.045);backdrop-filter:blur(18px)}
+.user-app.pf-customer-portal .pf-portal-header .brand-word{font-size:26px;letter-spacing:.085em}
+.user-app.pf-customer-portal .pf-portal-header .brand-tagline{letter-spacing:.26em}
+.user-app.pf-customer-portal .pf-portal-header .main-nav{gap:clamp(12px,1.7vw,26px)}
+.user-app.pf-customer-portal .pf-portal-header .main-nav :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 0;color:#57484d;font-weight:650;font-size:11.5px;transition:color .2s}
+.user-app.pf-customer-portal .pf-portal-header .main-nav :is(a,button):hover,.user-app.pf-customer-portal .pf-portal-header .main-nav .pf-nav-active{color:#945463}
+.user-app.pf-customer-portal .pf-portal-header .main-nav .pf-nav-active::after{height:2px;bottom:1px;background:#b58c69}
+.user-app.pf-customer-portal .header-actions{gap:10px}
+.user-app.pf-customer-portal .header-gift{display:grid;place-items:center;background:#5a3444!important;color:#fff!important;border:1px solid #5a3444!important;border-radius:50%;width:42px;height:42px;min-height:42px;box-shadow:0 5px 14px rgba(59,34,44,.12)}
+.user-app.pf-customer-portal .header-gift:hover{background:#75495a!important;transform:translateY(-2px)}
+.user-app.pf-customer-portal .header-gift svg{width:19px;height:19px}
+.user-app.pf-customer-portal .pf-header-bell{position:relative;display:grid;place-items:center;width:42px;height:42px;border:1px solid #e9ddd7;background:#fff9f6;border-radius:50%;color:#6c4555;text-decoration:none;transition:background .2s,transform .2s}
+.user-app.pf-customer-portal .pf-header-bell:hover{background:#f7ece7;transform:translateY(-2px)}
+.user-app.pf-customer-portal .pf-header-bell svg{width:18px;height:18px}
+.user-app.pf-customer-portal .pf-header-count{position:absolute;right:-5px;top:-4px;display:grid;place-items:center;width:18px;height:18px;border:2px solid #fff;background:#a15d6b;border-radius:99px;color:#fff;font-size:9px;font-weight:800}
+.user-app.pf-customer-portal .pf-profile-trigger{padding:5px 11px 5px 5px!important;border:1px solid #e6dcd4!important;border-radius:30px!important;background:#fffaf7!important;min-height:44px;box-shadow:none}
+.user-app.pf-customer-portal .pf-profile-trigger:hover,.user-app.pf-customer-portal .pf-profile-trigger.is-expanded{background:#f8eeeb!important;border-color:#c9aca5!important}
+.user-app.pf-customer-portal .pf-profile-trigger .pf-profile-label{font-size:12px;color:#553b48;font-weight:700}
+.user-app.pf-customer-portal .pf-profile-trigger .pf-chevron{width:15px;height:15px;margin:0;color:#986f79}
+.user-app.pf-customer-portal .pf-avatar{width:33px;height:33px;background:linear-gradient(140deg,#87546b,#ac7b78);font-size:19px;box-shadow:inset 0 0 0 1px #ffffff35}
+.user-app.pf-customer-portal .pf-avatar-large{width:46px;height:46px;font-size:25px}
+.user-app.pf-customer-portal .pf-profile-menu{width:314px;padding:13px;border:1px solid #ece1dc;border-radius:21px;background:#fffdfb;box-shadow:0 25px 90px rgba(44,22,31,.17)}
+.user-app.pf-customer-portal .pf-menu-identity{padding:14px 10px 17px}
+.user-app.pf-customer-portal .pf-menu-identity strong{font-size:14px}
+.user-app.pf-customer-portal .pf-menu-identity small{font-size:11px}
+.user-app.pf-customer-portal .pf-profile-menu :is(a,button){min-height:42px;font-size:12px;border-radius:11px}
+.user-app.pf-customer-portal .pf-profile-menu :is(a,button):hover{background:#f8f0ec}
+.user-app.pf-customer-portal .pf-profile-menu .pf-menu-logout{color:#a3465a}
+.user-app.pf-customer-portal .pf-eyebrow{color:#986f62;font-size:10px;letter-spacing:.18em;font-weight:750}
+.user-app.pf-customer-portal .pf-primary-action{background:#5b3547;border-color:#5b3547;border-radius:6px;min-height:51px;padding:0 22px;font-size:12px;box-shadow:0 10px 24px rgba(69,35,49,.15)}
+.user-app.pf-customer-portal .pf-primary-action:hover{background:#74495b;box-shadow:0 14px 27px rgba(69,35,49,.19)}
+.user-app.pf-customer-portal .pf-light-action{background:#fffdfb;border-color:#dfd0c7;color:#5e3c4e;border-radius:6px;min-height:51px;padding:0 23px;font-size:12px}
+.user-app.pf-customer-portal .pf-light-action:hover{background:#f9f0eb}
+/* Dashboard — quiet luxury editorial composition */
+.user-app.pf-customer-home .pf-dash{background:linear-gradient(180deg,#f9f5f0,#fcfaf7 700px)}
+.user-app.pf-customer-home .pf-dash-hero{max-width:none;min-height:568px;display:grid;grid-template-columns:48% 52%;overflow:hidden;background:#f4eee8}
+.user-app.pf-customer-home .pf-dash-copy{padding:74px 36px 90px max(42px,6.8vw);background:radial-gradient(circle at -5% 90%,#eddfd9,transparent 46%),linear-gradient(125deg,#fffbf6,#f2e8e2);position:relative;z-index:1}
+.user-app.pf-customer-home .pf-dash-copy:before{content:'P.';position:absolute;top:-24px;right:4%;color:#ad8b7b;opacity:.075;font:400 220px/1 'DM Serif Display',Georgia,serif;pointer-events:none}
+.user-app.pf-customer-home .pf-dash-copy:after{content:none}
+.user-app.pf-customer-home .pf-dash-kicker{flex-wrap:wrap}
+.user-app.pf-customer-home .pf-gold-line{display:block;width:44px;height:1px;background:#be9a74;margin-left:10px}
+.user-app.pf-customer-home .pf-dash-copy h1{font:400 clamp(56px,5.25vw,84px)/1.065 'DM Serif Display',Georgia,serif;letter-spacing:-.035em;color:#392934;margin:25px 0 21px;max-width:690px}
+.user-app.pf-customer-home .pf-dash-copy h1 em{color:#9a5b6b;font-weight:400}
+.user-app.pf-customer-home .pf-dash-copy h1>span{color:#765b62}
+.user-app.pf-customer-home .pf-dash-copy>p{max-width:475px;font-size:14px;line-height:1.95;color:#77666c;margin-bottom:29px}
+.user-app.pf-customer-home .pf-dash-buttons{gap:12px}
+.user-app.pf-customer-home .pf-dash-signature{display:flex;align-items:center;gap:9px;margin-top:37px;color:#a28a80;font-size:9px;letter-spacing:.14em;font-weight:750}
+.user-app.pf-customer-home .pf-dash-signature svg{width:15px;height:15px;color:#ab6c72}
+.user-app.pf-customer-home .pf-dash-visual{background:#ddb9ad;min-height:568px}
+.user-app.pf-customer-home .pf-dash-visual:before{background:linear-gradient(0deg,rgba(36,16,19,.23),transparent 48%);z-index:1}
+.user-app.pf-customer-home .pf-dash-visual>img{object-position:center center;filter:saturate(.86) contrast(1.035)}
+.user-app.pf-customer-home .pf-hero-float-top{position:absolute;z-index:2;top:29px;left:34px;display:flex;align-items:center;gap:12px;color:#573a42;background:rgba(255,249,244,.87);padding:12px 16px;letter-spacing:.2em;font-size:9px;font-weight:750;border:1px solid rgba(255,255,255,.8);backdrop-filter:blur(10px)}
+.user-app.pf-customer-home .pf-hero-float-top>span{color:#a26572;font-size:15px}
+.user-app.pf-customer-home .pf-hero-vertical{position:absolute;z-index:2;right:23px;top:50%;writing-mode:vertical-rl;transform:translateY(-50%);color:#fff7ef;letter-spacing:.2em;font-size:9px;font-weight:650;text-shadow:0 2px 8px #492e3170}
+.user-app.pf-customer-home .pf-dash-visual-note{left:26px;right:auto;bottom:27px;width:330px;padding:23px 24px;border-radius:0;background:rgba(255,251,247,.93);box-shadow:0 10px 36px rgba(48,28,26,.15);border:1px solid rgba(255,255,255,.9)}
+.user-app.pf-customer-home .pf-dash-visual-note span{letter-spacing:.16em;color:#8e5e68;font-size:9px}
+.user-app.pf-customer-home .pf-dash-visual-note strong{font:400 30px/1.1 'DM Serif Display',Georgia,serif;color:#4d3240;margin:11px 0 7px}
+.user-app.pf-customer-home .pf-dash-visual-note small{font-size:11px;color:#8a7374;line-height:1.6}
+.user-app.pf-customer-home .pf-dash-inner{max-width:1480px;padding:0 max(30px,6vw) 88px}
+.user-app.pf-customer-home .pf-dash-stats{grid-template-columns:repeat(3,minmax(0,1fr)) 180px;padding:0;align-items:stretch;margin:-35px 0 82px;border:1px solid #eadfd8;background:#fffdfb;border-radius:13px;box-shadow:0 19px 50px rgba(79,47,42,.075)}
+.user-app.pf-customer-home .pf-dash-stats>div{justify-content:flex-start;padding:24px 28px;min-height:116px;gap:16px;border-right:1px solid #ede2dc}
+.user-app.pf-customer-home .pf-mini-icon{width:51px;height:51px;border-radius:13px;background:#f7efea;color:#8a5664}
+.user-app.pf-customer-home .pf-mini-icon svg{width:23px;height:23px}
+.user-app.pf-customer-home .pf-dash-stats small{font-size:9px;color:#a1847d;letter-spacing:.15em}
+.user-app.pf-customer-home .pf-dash-stats strong{color:#4c303e;font:400 31px/1.08 'DM Serif Display',Georgia,serif}
+.user-app.pf-customer-home .pf-stat-context{font-size:10px;color:#a1938d}
+.user-app.pf-customer-home .pf-dash-stat-link{display:flex;align-items:center;justify-content:center;gap:8px;padding:20px;background:#f6eee9;color:#76505c;text-decoration:none;font-size:10px;font-weight:800;line-height:1.5;letter-spacing:.08em;transition:background .2s}
+.user-app.pf-customer-home .pf-dash-stat-link:hover{background:#efe0d9}
+.user-app.pf-customer-home .pf-dash-stat-link svg{width:19px;height:19px}
+.user-app.pf-customer-home .pf-dash-heading{align-items:flex-end;margin-bottom:28px}
+.user-app.pf-customer-home .pf-dash-heading h2{margin:10px 0;font:400 clamp(35px,3.55vw,48px)/1.15 'DM Serif Display',Georgia,serif;letter-spacing:-.022em}
+.user-app.pf-customer-home .pf-dash-heading h2 em{color:#9f6671}
+.user-app.pf-customer-home .pf-dash-heading p{font-size:13px;color:#918187;margin:0;line-height:1.7}
+.user-app.pf-customer-home .pf-dash-heading>a{padding:10px 0;color:#76505a;font-size:11px;letter-spacing:.01em;border-bottom:1px solid #c6aa9b}
+.user-app.pf-customer-home .pf-shortcuts{gap:15px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.user-app.pf-customer-home .pf-shortcut{min-height:286px;border:1px solid #eadfd8;border-radius:10px;padding:25px 24px;background:#fffdfb;box-shadow:0 8px 22px rgba(60,35,37,.025);overflow:hidden;transition:transform .23s,box-shadow .23s,border-color .23s}
+.user-app.pf-customer-home .pf-shortcut:hover{transform:translateY(-5px);border-color:#c6a99a;box-shadow:0 17px 37px rgba(59,35,43,.085)}
+.user-app.pf-customer-home .pf-shortcut-featured{background:radial-gradient(circle at 90% 5%,#855469 0,#693e53 48%,#492e42 100%);color:#fff;border-color:#69475a}
+.user-app.pf-customer-home .pf-shortcut-index{display:block;font-size:9px;letter-spacing:.16em;color:#a38380;font-weight:750;margin-bottom:20px}
+.user-app.pf-customer-home .pf-shortcut-featured .pf-shortcut-index{color:#e3c6b2}
+.user-app.pf-customer-home .pf-shortcut-symbol{width:45px;height:45px;margin:0 0 18px;background:#f7efea;color:#8e5b68;border-radius:12px}
+.user-app.pf-customer-home .pf-shortcut-featured .pf-shortcut-symbol{background:#ffffff1c;color:#fbe5d3}
+.user-app.pf-customer-home .pf-shortcut>strong{display:block;font:400 29px/1.12 'DM Serif Display',Georgia,serif;letter-spacing:-.025em;margin:0 0 13px}
+.user-app.pf-customer-home .pf-shortcut>small{display:block;font-size:11px;line-height:1.8;color:#988a88;max-width:240px;padding:0}
+.user-app.pf-customer-home .pf-shortcut-featured>small{color:#e1cbd0}
+.user-app.pf-customer-home .pf-shortcut-watermark{position:absolute;right:-30px;bottom:-70px;font:400 200px/1 Georgia,serif;opacity:.06;pointer-events:none}
+.user-app.pf-customer-home .pf-shortcut-arrow{position:absolute;right:21px;top:23px;display:grid;place-items:center;width:27px;height:27px;border:1px solid #edddd6;border-radius:50%;color:#986775}
+.user-app.pf-customer-home .pf-shortcut-featured .pf-shortcut-arrow{border-color:#ffffff50;color:#fff}
+.user-app.pf-customer-home .pf-shortcut-arrow svg{width:14px;height:14px}
+.user-app.pf-customer-home .pf-dash-lower{margin-top:29px;gap:18px;grid-template-columns:minmax(0,1.45fr) minmax(285px,.75fr)}
+.user-app.pf-customer-home .pf-dash-recent{padding:32px;background:#fffdfb;border:1px solid #ebe1db;border-radius:11px;box-shadow:0 10px 28px #38252c06}
+.user-app.pf-customer-home .pf-panel-heading h3{font:400 31px 'DM Serif Display',Georgia,serif;color:#3d2934}
+.user-app.pf-customer-home .pf-panel-heading>a{font-size:11px;color:#76505a}
+.user-app.pf-customer-home .pf-recent-row{padding:16px 0;gap:15px}
+.user-app.pf-customer-home .pf-recent-bottle{width:50px;height:50px;border:1px solid #eee0da;background:#f9f3ef;border-radius:9px}
+.user-app.pf-customer-home .pf-recent-main strong{font-size:13px;color:#49333c}
+.user-app.pf-customer-home .pf-recent-main small{font-size:11px;color:#ab9391}
+.user-app.pf-customer-home .pf-dash-help{background:radial-gradient(circle at 95% 95%,#8963773a,transparent 60%),linear-gradient(140deg,#f6eee8,#efe1da);border:1px solid #e9d8cf;border-radius:11px;padding:33px}
+.user-app.pf-customer-home .pf-help-icon{width:48px;height:48px;border:1px solid #d7bfb6;display:grid;place-items:center;background:#fffcf9;margin:30px 0 21px;border-radius:12px;color:#975d6e}
+.user-app.pf-customer-home .pf-help-icon svg{width:22px;height:22px}
+.user-app.pf-customer-home .pf-dash-help h3{font-size:34px;color:#513444;max-width:300px}
+.user-app.pf-customer-home .pf-dash-help p{color:#856f75;font-size:12px}
+.user-app.pf-customer-home .pf-dash-help a{color:#744859}
+.user-app.pf-customer-home .pf-dash-help .pf-help-secondary{border-top:1px solid #d8c1b9;padding-top:13px;margin-top:18px}
+.user-app.pf-customer-home .pf-gift-journey{display:flex;justify-content:space-between;align-items:center;gap:38px;margin-top:70px;padding:33px 0;border-top:1px solid #e8ddd5;border-bottom:1px solid #e8ddd5}
+.user-app.pf-customer-home .pf-gift-journey h2{font:400 29px/1.16 'DM Serif Display',Georgia,serif;margin:9px 0 0}
+.user-app.pf-customer-home .pf-gift-journey h2 em{color:#a26770}
+.user-app.pf-customer-home .pf-gift-journey-steps{display:flex;align-items:center;gap:clamp(12px,2.8vw,42px)}
+.user-app.pf-customer-home .pf-gift-journey-steps span{display:flex;align-items:center;gap:9px;color:#a7877e;font-size:10px;white-space:nowrap}
+.user-app.pf-customer-home .pf-gift-journey-steps strong{color:#5c4850;font-weight:750;font-size:11px}
+/* Inside pages, refreshingly legible instead of cramped */
+.user-app.pf-customer-portal .pf-portal-main{background:radial-gradient(circle at 12% 0,#f4e9e3 0,transparent 32%),linear-gradient(180deg,#faf7f3,#fcfaf7 450px,#fbfaf8)}
+.user-app.pf-customer-portal .pf-account-width{max-width:1400px;padding:64px max(30px,6vw) 100px}
+.user-app.pf-customer-portal .pf-page-top{align-items:flex-end;margin-bottom:40px;gap:22px}
+.user-app.pf-customer-portal .pf-page-top h1{font:400 clamp(48px,5vw,73px)/1.06 'DM Serif Display',Georgia,serif;letter-spacing:-.035em;color:#3c2b35;margin:15px 0}
+.user-app.pf-customer-portal .pf-page-top h1 em{color:#a06a74}
+.user-app.pf-customer-portal .pf-page-top p{font-size:14px;line-height:1.85;color:#827278;max-width:620px}
+.user-app.pf-customer-portal .pf-mini-stats{gap:17px;margin-bottom:25px}
+.user-app.pf-customer-portal .pf-mini-stats>div{background:#fffdfb;border:1px solid #ebe1db;border-radius:11px;padding:23px 25px;box-shadow:0 8px 20px #48313a07;gap:6px 16px}
+.user-app.pf-customer-portal .pf-mini-stats>div>span{width:49px;height:49px;border-radius:12px;background:#f6eee9;color:#8f6170}
+.user-app.pf-customer-portal .pf-mini-stats strong{font-size:31px;color:#553944}
+.user-app.pf-customer-portal .pf-mini-stats small{font-size:10px;letter-spacing:.13em}
+.user-app.pf-customer-portal .pf-surface{padding:34px;border:1px solid #eadfd9;border-radius:12px;background:#fffdfb;box-shadow:0 10px 35px rgba(68,42,43,.035)}
+.user-app.pf-customer-portal .pf-section-top{margin-bottom:29px}
+.user-app.pf-customer-portal .pf-section-top h2{font-size:32px;color:#44313d;letter-spacing:-.018em}
+.user-app.pf-customer-portal .pf-inline-action{color:#85515e;font-weight:750;font-size:12px;gap:9px;text-decoration:none}
+.user-app.pf-customer-portal .pf-inline-action:hover{text-decoration:none;color:#5b3647}
+.user-app.pf-customer-portal .pf-toolbar{padding:15px 0 24px;border-bottom:1px solid #f0e8e2;margin-bottom:4px}
+.user-app.pf-customer-portal .pf-tabs{gap:8px}
+.user-app.pf-customer-portal .pf-tabs button{font-size:11px;color:#7b6b6d;padding:11px 17px;border:1px solid #e9dfd8;background:#fbf8f5;border-radius:5px;font-weight:700}
+.user-app.pf-customer-portal .pf-tabs button.is-active,.user-app.pf-customer-portal .pf-tabs button:hover{color:#fff;background:#653f51;border-color:#653f51}
+.user-app.pf-customer-portal .pf-search-input{height:44px;width:300px;border-radius:7px;border:1px solid #e8ddd5;background:#fffdfb;padding:0 14px}
+.user-app.pf-customer-portal .pf-search-input input{font-size:12px}
+.user-app.pf-customer-portal .pf-order-main{padding:24px 0;gap:21px}
+.user-app.pf-customer-portal .pf-order-photo{width:83px;height:99px;border-radius:8px;border:1px solid #f0e3dd;background:#f7eeea}
+.user-app.pf-customer-portal .pf-order-name h3{font-size:26px;color:#44323e}
+.user-app.pf-customer-portal .pf-order-name p{font-size:12px}
+.user-app.pf-customer-portal .pf-overline{font-size:10px;color:#9f837f;letter-spacing:.09em}
+.user-app.pf-customer-portal .pf-order-side{gap:11px}
+.user-app.pf-customer-portal .pf-order-side>strong{font-size:15px;color:#664251}
+.user-app.pf-customer-portal .pf-status{border:1px solid #eadecf;padding:7px 12px;letter-spacing:.05em;font-size:10px;font-weight:800}
+.user-app.pf-customer-portal .pf-status:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px;opacity:.65}
+.user-app.pf-customer-portal .pf-order-details,.user-app.pf-customer-portal .pf-invoice-detail,.user-app.pf-customer-portal .pf-ticket-detail{border:1px solid #f0e6e0;background:#fbf6f2;border-radius:9px;gap:22px;padding:24px}
+.user-app.pf-customer-portal .pf-order-details small,.user-app.pf-customer-portal .pf-invoice-detail small{font-size:10px}
+.user-app.pf-customer-portal .pf-order-details strong,.user-app.pf-customer-portal .pf-invoice-detail strong{font-size:13px}
+.user-app.pf-customer-portal .pf-data-state{padding:67px 20px;font-size:13px}
+.user-app.pf-customer-portal .pf-data-state>svg{width:38px;height:38px;color:#9d6b77}
+.user-app.pf-customer-portal .pf-data-state h3{font-size:29px}
+.user-app.pf-customer-portal .pf-data-state p{font-size:13px}
+.user-app.pf-customer-portal .pf-support-note{border:1px solid #e7d5c9;border-radius:10px;padding:25px 28px;margin-bottom:25px;background:linear-gradient(118deg,#f5ebe4,#f8f1eb)}
+.user-app.pf-customer-portal .pf-support-note>span{width:52px;height:52px;background:#fffaf6;border:1px solid #efdfd4;border-radius:12px}
+.user-app.pf-customer-portal .pf-support-note strong{font-size:23px}
+.user-app.pf-customer-portal .pf-support-note p{font-size:12px}
+.user-app.pf-customer-portal .pf-portal-form{gap:19px}
+.user-app.pf-customer-portal .pf-portal-form label{gap:10px;font-size:11px;color:#584650;letter-spacing:.03em}
+.user-app.pf-customer-portal .pf-portal-form :is(input,select,textarea){background:#fffdfb;border-color:#e5d9d2;border-radius:7px;min-height:49px;padding:13px 15px;font-size:13px}
+.user-app.pf-customer-portal .pf-portal-form :is(input,select,textarea):focus{border-color:#a16c78;box-shadow:0 0 0 3px #a16c781c}
+.user-app.pf-customer-portal .pf-ticket{gap:18px;padding:24px 0}
+.user-app.pf-customer-portal .pf-ticket h3,.user-app.pf-customer-portal .pf-invoice-row h3{font-size:25px;color:#493640}
+.user-app.pf-customer-portal .pf-ticket p,.user-app.pf-customer-portal .pf-invoice-row p{font-size:12px}
+.user-app.pf-customer-portal .pf-ticket-detail p{font-size:13px}
+.user-app.pf-customer-portal .pf-invoice-row{padding:24px 0;gap:20px}
+.user-app.pf-customer-portal .pf-invoice-icon{background:#f7efea;border:1px solid #edddd6;width:49px;height:49px;border-radius:11px}
+.user-app.pf-customer-portal .pf-invoice-row>strong{font-size:15px}
+.user-app.pf-customer-portal .pf-feedback{border-radius:8px;padding:15px 19px;font-size:12px}
+.user-app.pf-customer-portal .pf-feedback button{border:0;background:transparent;font-size:12px;font-weight:750;text-decoration:underline;cursor:pointer;color:inherit}
+.user-app.pf-customer-portal .pf-bottom-hint{margin-top:18px;font-size:12px}
+.user-app.pf-customer-portal .pf-portal-footer{background:#402937;padding:29px max(30px,6vw);color:#d8c4bb;font-size:11px}
+.user-app.pf-customer-portal .pf-portal-footer>span:first-child{color:#edc9a1}
+/* Account settings — actually editable, with persisted preferences */
+.user-app.pf-customer-portal .pf-settings-layout{display:grid;grid-template-columns:minmax(260px,.68fr) minmax(0,1.45fr);gap:25px;align-items:start}
+.user-app.pf-customer-portal .pf-settings-aside{position:relative;overflow:hidden;min-height:425px;background:radial-gradient(circle at 100% 100%,#9c6b7f,#704657 52%,#4f3143 100%);border-radius:12px;padding:40px 35px;color:#fff;box-shadow:0 18px 42px #46263214}
+.user-app.pf-customer-portal .pf-settings-aside:before{content:'✧';position:absolute;right:-14px;bottom:-64px;font:400 290px Georgia,serif;opacity:.075;pointer-events:none}
+.user-app.pf-customer-portal .pf-settings-aside .pf-settings-avatar{width:84px;height:84px;margin:0 0 31px;background:#ffffff26;border:1px solid #ffffff45;border-radius:50%;font-size:47px}
+.user-app.pf-customer-portal .pf-settings-aside .pf-eyebrow{color:#e8cabb}
+.user-app.pf-customer-portal .pf-settings-aside h2{position:relative;overflow-wrap:anywhere;color:#fff;font:400 37px/1.15 'DM Serif Display',Georgia,serif;margin:12px 0 7px}
+.user-app.pf-customer-portal .pf-settings-aside p{color:#e7cdd5;font-size:12px;overflow-wrap:anywhere}
+.user-app.pf-customer-portal .pf-settings-aside-rule{height:1px;background:#ffffff3d;margin:33px 0}
+.user-app.pf-customer-portal .pf-settings-aside-foot span{display:block;color:#e6bfab;font-size:9px;letter-spacing:.16em;margin-bottom:9px}
+.user-app.pf-customer-portal .pf-settings-aside-foot strong{font:400 20px 'DM Serif Display',Georgia,serif}
+.user-app.pf-customer-portal .pf-settings-panels{display:flex;flex-direction:column;gap:22px}
+.user-app.pf-customer-portal .pf-settings-section{padding:32px}
+.user-app.pf-customer-portal .pf-setting-heading{display:flex;align-items:flex-start;gap:17px;margin-bottom:27px}
+.user-app.pf-customer-portal .pf-settings-section-icon{display:grid;flex:none;place-items:center;width:49px;height:49px;background:#f6eee8;border:1px solid #edddd7;border-radius:11px;color:#95616f}
+.user-app.pf-customer-portal .pf-settings-section-icon svg{width:22px;height:22px}
+.user-app.pf-customer-portal .pf-setting-heading h2,.user-app.pf-customer-portal .pf-security-inline h2{font:400 29px 'DM Serif Display',Georgia,serif;color:#45303c;margin:6px 0 5px}
+.user-app.pf-customer-portal .pf-setting-heading p,.user-app.pf-customer-portal .pf-security-inline p{color:#97888a;font-size:12px;margin:0;line-height:1.7}
+.user-app.pf-customer-portal .pf-settings-save{display:flex;justify-content:flex-end;margin-top:4px}
+.user-app.pf-customer-portal .pf-field-hint{font-size:11px;color:#9e8b88;margin:-4px 0 0}
+.user-app.pf-customer-portal .pf-portal-form input[readonly]{background:#f6f2ef;color:#988e8a;cursor:not-allowed}
+.user-app.pf-customer-portal .pf-preferences-list{display:flex;flex-direction:column;border-top:1px solid #f0e8e3}
+.user-app.pf-customer-portal .pf-preference{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px 0;border-bottom:1px solid #f0e8e3;cursor:pointer}
+.user-app.pf-customer-portal .pf-preference>span:first-child{display:flex;flex-direction:column;gap:5px}
+.user-app.pf-customer-portal .pf-preference strong{font-size:13px;color:#533c47;font-weight:720}
+.user-app.pf-customer-portal .pf-preference small{font-size:11px;line-height:1.55;color:#9b8c8e}
+.user-app.pf-customer-portal .pf-switch{position:relative;width:43px;height:25px;flex:none}
+.user-app.pf-customer-portal .pf-switch input{position:absolute;inset:0;opacity:0;cursor:pointer;z-index:2}
+.user-app.pf-customer-portal .pf-switch-track{position:absolute;inset:0;border-radius:99px;background:#ded4cd;transition:background .2s}
+.user-app.pf-customer-portal .pf-switch-track:after{content:'';position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:transform .2s}
+.user-app.pf-customer-portal .pf-switch input:checked + .pf-switch-track{background:#73495c}
+.user-app.pf-customer-portal .pf-switch input:checked + .pf-switch-track:after{transform:translateX(18px)}
+.user-app.pf-customer-portal .pf-switch input:focus-visible + .pf-switch-track{outline:3px solid #d8a872;outline-offset:3px}
+.user-app.pf-customer-portal .pf-security-inline{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.user-app.pf-customer-portal .pf-security-inline>div{flex:1;min-width:180px}
+.user-app.pf-customer-portal .pf-security-inline .pf-light-action{min-height:43px}
+/* Notifications feed — interactive and API-backed */
+.user-app.pf-customer-portal .pf-notification-summary{display:flex;gap:22px;align-items:center;padding:29px 32px;margin-bottom:25px;border:1px solid #e8d4c9;border-radius:11px;background:linear-gradient(120deg,#f5eae4,#faf4ec)}
+.user-app.pf-customer-portal .pf-notification-summary-icon{display:grid;place-items:center;flex:none;width:63px;height:63px;background:#fff9f6;border:1px solid #ecd7cf;border-radius:15px;color:#985f71}
+.user-app.pf-customer-portal .pf-notification-summary-icon svg{width:28px;height:28px}
+.user-app.pf-customer-portal .pf-notification-summary h2{font:400 27px 'DM Serif Display',Georgia,serif;color:#543641;margin:5px 0}
+.user-app.pf-customer-portal .pf-notification-summary p{font-size:12px;color:#947c7b;margin:0;line-height:1.7}
+.user-app.pf-customer-portal .pf-notifications-surface .pf-tabs{border-bottom:1px solid #f0e8e2;padding-bottom:20px;margin-bottom:8px}
+.user-app.pf-customer-portal .pf-notification-item{display:flex;gap:18px;position:relative;padding:25px 10px 25px 0;border-bottom:1px solid #eee6e0}
+.user-app.pf-customer-portal .pf-notification-item:last-child{border-bottom:0}
+.user-app.pf-customer-portal .pf-notification-item.is-unread{background:linear-gradient(90deg,#faf2ed,transparent 70%);padding-left:13px;border-left:3px solid #a26978}
+.user-app.pf-customer-portal .pf-notification-icon{display:grid;place-items:center;flex:none;width:49px;height:49px;border:1px solid #eadbd4;background:#f6eee9;border-radius:13px;color:#8f5e6d}
+.user-app.pf-customer-portal .pf-notification-icon svg{width:22px;height:22px}
+.user-app.pf-customer-portal .pf-notification-content{flex:1;min-width:0}
+.user-app.pf-customer-portal .pf-notification-meta{display:flex;gap:15px;align-items:center;font-size:10px;letter-spacing:.1em;color:#a58b85;font-weight:700}
+.user-app.pf-customer-portal .pf-notification-content h3{font:400 23px 'DM Serif Display',Georgia,serif;color:#44303a;margin:9px 0 7px}
+.user-app.pf-customer-portal .pf-notification-content p{font-size:12px;line-height:1.8;color:#85767b;margin:0;overflow-wrap:anywhere}
+.user-app.pf-customer-portal .pf-notification-actions{display:flex;align-items:center;flex-wrap:wrap;gap:22px;margin-top:13px}
+.user-app.pf-customer-portal .pf-notification-actions :is(a,button){display:inline-flex;align-items:center;gap:7px;background:none;border:0;color:#845362;font-size:11px;font-weight:750;text-decoration:none;cursor:pointer;padding:3px 0}
+.user-app.pf-customer-portal .pf-notification-actions svg{width:13px;height:13px}
+.user-app.pf-customer-portal .pf-unread-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#a66a79;margin:10px}
+/* home continuity — curated rather than a second marketing homepage */
+.user-app.pf-customer-home .collection-section,.user-app.pf-customer-home .home-contact-section{scroll-margin-top:110px}
+.user-app.pf-customer-home #collection,.user-app.pf-customer-home #contact{scroll-margin-top:100px}
+.user-app.pf-customer-home .value-strip{border-top:1px solid #e9ded8}
+/* Tactile details and keyboard accessibility */
+.user-app.pf-customer-portal :is(.pf-shortcut,.pf-order-card,.pf-invoice-row,.pf-ticket,.pf-notification-item){transition:border-color .22s,background .22s,box-shadow .22s}
+.user-app.pf-customer-portal .pf-invoice-row:hover,.user-app.pf-customer-portal .pf-ticket:hover{background:#fffaf6}
+.user-app.pf-customer-portal .pf-loading-skeleton{padding:25px;color:#8e7b7b;font-size:13px}
+@keyframes pf-ambient-spin{to{transform:rotate(360deg)}}
+.user-app.pf-customer-home .pf-ambient-spinner{display:block;width:27px;height:27px;border:2px solid #e6d2ce;border-top-color:#916373;border-radius:50%;animation:pf-ambient-spin .85s linear infinite}
+/* Progressive breakpoints */
+@media(max-width:1260px){
+  .user-app.pf-customer-portal .pf-portal-header .main-nav{gap:13px}
+  .user-app.pf-customer-portal .pf-portal-header .main-nav :is(a,button){font-size:11px}
+  .user-app.pf-customer-home .pf-dash-copy{padding-left:5vw}
+  .user-app.pf-customer-home .pf-dash-copy h1{font-size:clamp(53px,5vw,69px)}
+  .user-app.pf-customer-home .pf-dash-stats>div{padding:22px 19px}
+  .user-app.pf-customer-home .pf-shortcut{padding:22px 18px}
+  .user-app.pf-customer-home .pf-shortcut>strong{font-size:27px}
+  .user-app.pf-customer-home .pf-gift-journey{align-items:flex-start;flex-direction:column;gap:20px}
+}
+@media(max-width:1060px){
+  .user-app.pf-customer-portal .pf-portal-header .main-nav{display:none}
+  .user-app.pf-customer-portal .pf-portal-header .main-nav.is-open{display:flex;gap:0;padding:14px 5% 24px;align-items:stretch}
+  .user-app.pf-customer-portal .pf-portal-header .main-nav :is(a,button){display:flex;justify-content:flex-start;font-size:13px;min-height:43px;padding:12px 8px}
+  .user-app.pf-customer-portal .pf-member-ribbon>span:nth-child(2){display:none}
+  .user-app.pf-customer-portal .site-header.pf-portal-header{height:73px}
+  .user-app.pf-customer-home .pf-dash-hero{grid-template-columns:53% 47%}
+  .user-app.pf-customer-home .pf-dash-copy{padding:57px 27px 68px 5vw}
+  .user-app.pf-customer-home .pf-dash-copy h1{font-size:clamp(45px,5.2vw,59px)}
+  .user-app.pf-customer-home .pf-dash-visual{min-height:520px}
+  .user-app.pf-customer-home .pf-dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .user-app.pf-customer-home .pf-dash-stat-link{grid-column:1/-1;min-height:44px;padding:11px}
+  .user-app.pf-customer-home .pf-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .user-app.pf-customer-home .pf-shortcut{min-height:252px}
+  .user-app.pf-customer-home .pf-shortcut>strong br{display:none}
+  .user-app.pf-customer-home .pf-dash-lower{grid-template-columns:minmax(0,1fr) minmax(260px,.75fr)}
+  .user-app.pf-customer-portal .pf-settings-layout{grid-template-columns:minmax(225px,.6fr) minmax(0,1.4fr)}
+  .user-app.pf-customer-portal .pf-settings-aside{padding:32px 24px}
+}
+@media(max-width:760px){
+  .user-app.pf-customer-portal .pf-member-ribbon{min-height:30px;padding:5px 5vw}
+  .user-app.pf-customer-portal .site-header.pf-portal-header{padding:0 5vw;height:68px}
+  .user-app.pf-customer-portal .header-actions{gap:7px}
+  .user-app.pf-customer-portal .pf-header-bell,.user-app.pf-customer-portal .header-gift{width:37px;height:37px;min-height:37px}
+  .user-app.pf-customer-home .pf-dash-hero{grid-template-columns:1fr}
+  .user-app.pf-customer-home .pf-dash-copy{padding:50px 6vw 58px}
+  .user-app.pf-customer-home .pf-dash-copy h1{font-size:clamp(48px,9vw,72px)}
+  .user-app.pf-customer-home .pf-dash-visual{min-height:390px}
+  .user-app.pf-customer-home .pf-dash-visual-note{width:280px}
+  .user-app.pf-customer-home .pf-dash-inner{padding:0 5vw 60px}
+  .user-app.pf-customer-home .pf-dash-stats{margin:18px 0 55px}
+  .user-app.pf-customer-home .pf-dash-stats>div{justify-content:center;min-height:115px;padding:15px 8px;flex-direction:column;gap:10px;text-align:center}
+  .user-app.pf-customer-home .pf-dash-stats>div>span:last-child{align-items:center}
+  .user-app.pf-customer-home .pf-mini-icon{width:39px;height:39px}
+  .user-app.pf-customer-home .pf-dash-stats strong{font-size:27px}
+  .user-app.pf-customer-home .pf-stat-context{display:none}
+  .user-app.pf-customer-home .pf-dash-lower{grid-template-columns:1fr}
+  .user-app.pf-customer-home .pf-dash-help{min-height:0}
+  .user-app.pf-customer-portal .pf-account-width{padding:43px 5vw 65px}
+  .user-app.pf-customer-portal .pf-page-top{align-items:flex-start;flex-direction:column}
+  .user-app.pf-customer-portal .pf-page-top h1{font-size:clamp(44px,8.3vw,61px)}
+  .user-app.pf-customer-portal .pf-page-top p{font-size:13px}
+  .user-app.pf-customer-portal .pf-surface{padding:22px}
+  .user-app.pf-customer-portal .pf-toolbar{flex-direction:column;align-items:stretch}
+  .user-app.pf-customer-portal .pf-search-input{width:100%}
+  .user-app.pf-customer-portal .pf-settings-layout{grid-template-columns:1fr}
+  .user-app.pf-customer-portal .pf-settings-aside{min-height:0}
+  .user-app.pf-customer-portal .pf-settings-aside-rule{margin:20px 0}
+  .user-app.pf-customer-portal .pf-invoice-row{gap:13px}
+  .user-app.pf-customer-portal .pf-order-details,.user-app.pf-customer-portal .pf-invoice-detail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .user-app.pf-customer-portal .pf-notification-summary{padding:23px 20px}
+}
+@media(max-width:520px){
+  .user-app.pf-customer-portal .pf-member-ribbon{justify-content:center}
+  .user-app.pf-customer-portal .pf-member-ribbon>a{display:none}
+  .user-app.pf-customer-portal .pf-portal-header .brand-word{font-size:19px}
+  .user-app.pf-customer-portal .pf-portal-header .brand-tagline{font-size:6px}
+  .user-app.pf-customer-portal .pf-profile-trigger{width:37px;min-width:37px;min-height:37px;height:37px;padding:2px!important}
+  .user-app.pf-customer-portal .pf-profile-trigger .pf-profile-label,.user-app.pf-customer-portal .pf-profile-trigger .pf-chevron{display:none}
+  .user-app.pf-customer-portal .pf-avatar{width:29px;height:29px;font-size:17px}
+  .user-app.pf-customer-portal .pf-profile-menu{right:-41px;width:min(310px,calc(100vw - 18px))}
+  .user-app.pf-customer-home .pf-dash-copy{padding:42px 5vw 43px}
+  .user-app.pf-customer-home .pf-dash-copy h1{font-size:clamp(43px,11vw,55px)}
+  .user-app.pf-customer-home .pf-dash-copy>p{font-size:12.5px}
+  .user-app.pf-customer-home .pf-dash-buttons{flex-direction:column;align-items:stretch;width:100%}
+  .user-app.pf-customer-home .pf-dash-visual{min-height:310px}
+  .user-app.pf-customer-home .pf-hero-float-top{top:13px;left:13px;padding:8px 9px;font-size:7px}
+  .user-app.pf-customer-home .pf-hero-vertical{display:none}
+  .user-app.pf-customer-home .pf-dash-visual-note{left:14px;bottom:14px;width:260px;padding:14px 18px}
+  .user-app.pf-customer-home .pf-dash-visual-note strong{font-size:23px}
+  .user-app.pf-customer-home .pf-dash-visual-note small{font-size:10px}
+  .user-app.pf-customer-home .pf-dash-stats>div{min-height:95px;padding:12px 5px}
+  .user-app.pf-customer-home .pf-dash-stats small{font-size:8px;letter-spacing:.045em}
+  .user-app.pf-customer-home .pf-dash-stats strong{font-size:24px}
+  .user-app.pf-customer-home .pf-shortcuts{gap:11px}
+  .user-app.pf-customer-home .pf-shortcut{padding:18px 14px;min-height:241px}
+  .user-app.pf-customer-home .pf-shortcut>strong{font-size:24px}
+  .user-app.pf-customer-home .pf-shortcut>small{font-size:10px;line-height:1.65}
+  .user-app.pf-customer-home .pf-shortcut-index{font-size:7px;min-height:22px;margin-bottom:12px}
+  .user-app.pf-customer-home .pf-shortcut-symbol{width:37px;height:37px;margin-bottom:12px}
+  .user-app.pf-customer-home .pf-shortcut-arrow{right:10px;top:12px}
+  .user-app.pf-customer-home .pf-dash-heading h2{font-size:35px}
+  .user-app.pf-customer-home .pf-gift-journey-steps{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+  .user-app.pf-customer-home .pf-dash-recent{padding:21px}
+  .user-app.pf-customer-home .pf-recent-row{gap:9px}
+  .user-app.pf-customer-home .pf-recent-row .pf-status{max-width:90px;white-space:normal;font-size:8px}
+  .user-app.pf-customer-home .pf-recent-bottle{width:38px;height:38px}
+  .user-app.pf-customer-portal .pf-mini-stats>div{padding:13px 6px;grid-template-columns:1fr;grid-template-rows:auto auto auto;justify-items:center;gap:7px}
+  .user-app.pf-customer-portal .pf-mini-stats>div>span{grid-row:1;grid-column:1;width:37px;height:37px}
+  .user-app.pf-customer-portal .pf-mini-stats small{font-size:8px;letter-spacing:0;text-align:center}
+  .user-app.pf-customer-portal .pf-mini-stats strong{font-size:25px}
+  .user-app.pf-customer-portal .pf-ticket{grid-template-columns:1fr auto}
+  .user-app.pf-customer-portal .pf-ticket-detail{grid-template-columns:1fr}
+  .user-app.pf-customer-portal .pf-ticket-reply{border-left:0;border-top:1px solid #e9dcd6;padding:16px 0 0}
+  .user-app.pf-customer-portal .pf-invoice-row{grid-template-columns:37px 1fr}
+  .user-app.pf-customer-portal .pf-invoice-row>strong{grid-column:2}
+  .user-app.pf-customer-portal .pf-invoice-row>.pf-status{grid-column:1;max-width:100%;font-size:8px;padding:6px}
+  .user-app.pf-customer-portal .pf-invoice-row>button{grid-column:2;justify-self:end}
+  .user-app.pf-customer-portal .pf-form-grid{grid-template-columns:1fr}
+  .user-app.pf-customer-portal .pf-settings-section{padding:22px}
+  .user-app.pf-customer-portal .pf-setting-heading{gap:12px}
+  .user-app.pf-customer-portal .pf-settings-section-icon{width:41px;height:41px}
+  .user-app.pf-customer-portal .pf-security-inline .pf-light-action{width:100%}
+  .user-app.pf-customer-portal .pf-notification-summary{align-items:flex-start;gap:14px}
+  .user-app.pf-customer-portal .pf-notification-summary-icon{width:44px;height:44px}
+  .user-app.pf-customer-portal .pf-notification-summary-icon svg{width:20px;height:20px}
+  .user-app.pf-customer-portal .pf-notification-content h3{font-size:21px}
+  .user-app.pf-customer-portal .pf-notification-icon{width:39px;height:39px}
+  .user-app.pf-customer-portal .pf-notification-item{gap:12px}
+}
+@media(prefers-reduced-motion:reduce){.user-app.pf-customer-portal *, .user-app.pf-customer-portal *::before, .user-app.pf-customer-portal *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

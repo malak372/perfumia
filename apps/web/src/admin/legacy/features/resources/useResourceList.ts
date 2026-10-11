@@ -30,6 +30,18 @@ export function useResourceList(loader, initialParams = {}) {
     load();
   }, [load]);
 
+  // Retry a failed load automatically when connectivity returns or a saved
+  // session finishes refreshing, without refreshing the entire website.
+  useEffect(() => {
+    if (!error) return;
+    window.addEventListener('online', load);
+    window.addEventListener('perfumia-auth-changed', load);
+    return () => {
+      window.removeEventListener('online', load);
+      window.removeEventListener('perfumia-auth-changed', load);
+    };
+  }, [error, load]);
+
   const patchParams = useCallback((next) => {
     setParams((current) => ({ ...current, ...next }));
   }, []);

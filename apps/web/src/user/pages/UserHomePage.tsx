@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { listPerfumes } from '../../shared/api'
+import { readSession } from '../../shared/auth'
 import type { Perfume } from '../../shared/types'
 import { Header } from '../components/Header'
 import { Hero } from '../components/Hero'
@@ -17,15 +18,25 @@ import { Footer } from '../components/Footer'
 import { ContactSection } from '../components/ContactSection'
 import { PerfumeModal } from '../components/PerfumeModal'
 import { GiftFinder } from '../components/GiftFinder'
+import { CustomerDashboard } from '../components/CustomerDashboard'
 
 export function UserHomePage() {
   const { hash } = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [isCustomer, setIsCustomer] = useState(() => readSession()?.user.role === 'USER')
   const [finderOpen, setFinderOpen] = useState(false)
   const [perfumes, setPerfumes] = useState<Perfume[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedPerfume, setSelectedPerfume] = useState<Perfume | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    const sync = () => setIsCustomer(readSession()?.user.role === 'USER')
+    window.addEventListener('perfumia-auth-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('perfumia-auth-changed', sync); window.removeEventListener('storage', sync) }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -44,23 +55,28 @@ export function UserHomePage() {
     return () => cancelAnimationFrame(frame)
   }, [hash])
 
+  useEffect(() => {
+    if (searchParams.get('new-order') !== '1') return
+    setFinderOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('new-order')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+
   const openFinder = () => setFinderOpen(true)
-  return <div className="user-app">
+  return <div className={`user-app ${isCustomer ? 'pf-customer-portal pf-customer-home' : ''}`}>
     <Header onOpenFinder={openFinder}/>
     <main>
-      <Hero onOpenFinder={openFinder}/>
-      <ValueStrip/>
-      <HowItWorks/>
+      {isCustomer ? <CustomerDashboard onOpenFinder={openFinder}/> : <Hero onOpenFinder={openFinder}/>}
+      {!isCustomer && <ValueStrip/>}
+      {!isCustomer && <HowItWorks/>}
       <Collection perfumes={perfumes} loading={loading} error={error} onRetry={() => setRefreshKey(n => n + 1)} onViewPerfume={setSelectedPerfume}/>
-      <AiPreview perfumes={perfumes} onOpenFinder={openFinder}/>
-      <GiftPackaging/>
-      <Philosophy onOpenFinder={openFinder}/>
-      <Personalization onOpenFinder={openFinder}/>
-      <AutomationStory/>
-      <TrackOrder/>
+      {!isCustomer && <AiPreview perfumes={perfumes} onOpenFinder={openFinder}/>}
+      {!isCustomer && <GiftPackaging/>}
+      {!isCustomer && <><Philosophy onOpenFinder={openFinder}/><Personalization onOpenFinder={openFinder}/><AutomationStory/><TrackOrder/></>}
       <ContactSection/>
     </main>
-    <Footer onOpenFinder={openFinder}/>
+    <Footer onOpenFinder={openFinder} isCustomer={isCustomer}/>
     <PerfumeModal perfume={selectedPerfume} onClose={() => setSelectedPerfume(null)} onOpenFinder={openFinder}/>
     <GiftFinder open={finderOpen} onClose={() => setFinderOpen(false)} perfumes={perfumes}/>
   </div>

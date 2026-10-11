@@ -17,6 +17,12 @@ import './user/auth-premium.css'
 import './user/gift-reveal.css'
 // Session action styles loaded after the existing storefront theme.
 import './user/sign-out.css'
+// Signed-in customer dashboard, dropdown and account sections.
+import './user/customer-portal.css'
+// Atelier Edition: elevated signed-in pages, mobile header, and accessible settings.
+import './user/customer-portal-luxe.css'
+// Signature customer home, simplified navigation and account security.
+import './user/customer-portal-next.css'
 import App from './app/App'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App/></BrowserRouter></StrictMode>)

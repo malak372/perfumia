@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { login, signOutAccount } from '../../shared/api'
 import { readSession, saveSession } from '../../shared/auth'
 import { AuthLayout } from '../components/AuthLayout'
@@ -10,7 +10,15 @@ function isUnverifiedError(message: string) {
 
 export function UserLoginPage() {
   const navigate = useNavigate()
-  const existing = readSession()
+  const location = useLocation()
+  const logoutWarning = (location.state as { logoutWarning?: string } | null)?.logoutWarning
+  const [existing, setExisting] = useState(readSession)
+  useEffect(() => {
+    const sync = () => setExisting(readSession())
+    window.addEventListener('perfumia-auth-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('perfumia-auth-changed', sync); window.removeEventListener('storage', sync) }
+  }, [])
   const [email, setEmail] = useState(existing?.user?.email || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -59,6 +67,7 @@ export function UserLoginPage() {
       <h1 className="pf-auth-title">Welcome <em>back.</em></h1>
       <p className="pf-auth-subtitle">Sign in to track your orders, view invoices, and pick up where you left off.</p>
     </header>
+    {logoutWarning && <div className="pf-auth-notice pf-auth-notice-error" role="status">{logoutWarning}</div>}
     <form className="pf-auth-form" onSubmit={submit}>
       <label className="pf-auth-field"><span>Email address</span><input autoComplete="email" type="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} /></label>
       <div className="pf-auth-field">

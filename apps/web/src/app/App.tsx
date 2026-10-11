@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { isAdminSession } from '../shared/auth'
+import { useEffect, useState, type ReactNode } from 'react'
+import { isAdminSession, readSession } from '../shared/auth'
+import { ensureFreshSession } from '../shared/api'
 import { UserHomePage } from '../user/pages/UserHomePage'
 import { UserLoginPage } from '../user/pages/UserLoginPage'
 import { UserRegisterPage } from '../user/pages/UserRegisterPage'
@@ -7,6 +9,11 @@ import { UserVerifyEmailPage } from '../user/pages/UserVerifyEmailPage'
 import { UserForgotPasswordPage } from '../user/pages/UserForgotPasswordPage'
 import { UserResetPasswordPage } from '../user/pages/UserResetPasswordPage'
 import { UserOrdersPage } from '../user/pages/UserOrdersPage'
+import { UserComplaintsPage } from '../user/pages/UserComplaintsPage'
+import { UserInvoicesPage } from '../user/pages/UserInvoicesPage'
+import { UserSettingsPage } from '../user/pages/UserSettingsPage'
+import { UserSecurityPage } from '../user/pages/UserSecurityPage'
+import { UserNotificationsPage } from '../user/pages/UserNotificationsPage'
 import { GiftPage, GiftOpenedPage } from '../user/pages/GiftPage'
 import { AdminLoginPage } from '../admin/pages/AdminLoginPage'
 import { AdminLayout } from '../admin/components/AdminLayout'
@@ -24,9 +31,38 @@ import { SupportTicketsPage } from '../admin/legacy/pages/SupportTicketsPage'
 import { ContactMessagesPage } from '../admin/legacy/pages/ContactMessagesPage'
 import { SystemSettingsPage } from '../admin/legacy/pages/SystemSettingsPage'
 
-function AdminGuard() {return isAdminSession() ? <AdminLayout/> : <Navigate to="/admin/login" replace/>}
+function CustomerGuard({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState(readSession)
+  useEffect(() => {
+    const sync = () => setSession(readSession())
+    window.addEventListener('perfumia-auth-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('perfumia-auth-changed', sync); window.removeEventListener('storage', sync) }
+  }, [])
+  return session?.user.role === 'USER' ? <>{children}</> : <Navigate to="/login" replace/>
+}
+
+function AdminGuard() {
+  const [session, setSession] = useState(readSession)
+  useEffect(() => {
+    const sync = () => setSession(readSession())
+    window.addEventListener('perfumia-auth-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener('perfumia-auth-changed', sync); window.removeEventListener('storage', sync) }
+  }, [])
+  return session?.user.role === 'ADMIN' ? <AdminLayout/> : <Navigate to="/admin/login" replace/>
+}
 
 export default function App() {
+  useEffect(() => {
+    const refresh = () => { void ensureFreshSession().catch(() => { /* keep session on network errors */ }) }
+    refresh()
+    const onFocus = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', onFocus) }
+  }, [])
   return <Routes>
     <Route path="/" element={<UserHomePage/>}/>
     <Route path="/login" element={<UserLoginPage/>}/>
@@ -34,7 +70,12 @@ export default function App() {
     <Route path="/verify-email" element={<UserVerifyEmailPage/>}/>
     <Route path="/forgot-password" element={<UserForgotPasswordPage/>}/>
     <Route path="/reset-password" element={<UserResetPasswordPage/>}/>
-    <Route path="/my-orders" element={<UserOrdersPage/>}/>
+    <Route path="/my-orders" element={<CustomerGuard><UserOrdersPage/></CustomerGuard>}/>
+    <Route path="/invoices" element={<CustomerGuard><UserInvoicesPage/></CustomerGuard>}/>
+    <Route path="/complaints" element={<CustomerGuard><UserComplaintsPage/></CustomerGuard>}/>
+    <Route path="/settings" element={<CustomerGuard><UserSettingsPage/></CustomerGuard>}/>
+    <Route path="/security" element={<CustomerGuard><UserSecurityPage/></CustomerGuard>}/>
+    <Route path="/notifications" element={<CustomerGuard><UserNotificationsPage/></CustomerGuard>}/>
     <Route path="/gift/:token" element={<GiftPage/>}/>
     <Route path="/gift/:token/open" element={<GiftOpenedPage/>}/>
     <Route path="/contact" element={<Navigate to="/#contact" replace/>}/>
