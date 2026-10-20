@@ -11,6 +11,7 @@ import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SearchInput } from '../components/ui/SearchInput';
 import { Table } from '../components/ui/Table';
+import { Modal } from '../components/ui/Modal';
 import { useResourceList } from '../features/resources/useResourceList';
 import { dateTime, shortId } from '../system/formatters';
 
@@ -18,6 +19,11 @@ export function UsersPage() {
   const loader = useCallback((params) => adminApi.users.list(params), []);
   const { params, patchParams, rows, loading, error, reload } = useResourceList(loader, { search: '', status: 'all' });
   const [busyId, setBusyId] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editError, setEditError] = useState('');
+  const openEdit = (row) => {setEditing(row);setEditName(row.name || '');setEditError('');};
+  async function saveEdit(e) {e.preventDefault();setBusyId(editing.id);setEditError('');try {await adminApi.users.update(editing.id,{name:editName});setEditing(null);await reload();}catch(err){setEditError(err?.message || 'Could not save changes');}finally{setBusyId('');}}
 
   async function run(id, action) {
     setBusyId(id);
@@ -39,6 +45,7 @@ export function UsersPage() {
       label: 'Actions',
       render: (row) => (
         <div className="row-actions">
+          <button type="button" onClick={() => openEdit(row)}>Edit</button>
           {row.lockedUntil ? <button title="Unlock" onClick={() => run(row.id, () => adminApi.users.unlock(row.id))} disabled={busyId === row.id}><Unlock size={16} /></button> : null}
           {row.deletedAt ? (
             <button title="Restore" onClick={() => run(row.id, () => adminApi.users.restore(row.id))} disabled={busyId === row.id}><RotateCcw size={16} /></button>
@@ -60,6 +67,9 @@ export function UsersPage() {
         </FilterBar>
         {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={reload} /> : <Table columns={columns} rows={rows} />}
       </Card>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit user" footer={<><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit" form="edit-user-form" disabled={!!busyId}>Save changes</Button></>}>
+        <form id="edit-user-form" className="form-grid" onSubmit={saveEdit}><label className="field full-span"><span>Name</span><input value={editName} onChange={e => setEditName(e.target.value)} required /></label>{editError && <div className="inline-error full-span">{editError}</div>}</form>
+      </Modal>
     </div>
   );
 }

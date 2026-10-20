@@ -318,6 +318,17 @@ model Perfume {
   brand String
 
   price Numeric(10, 2)
+  
+  collection       String?
+  size             String?
+  gender           String?
+  country          String?
+  referenceCode    String?
+  barcode          String?
+  productionDate String?
+  expirationDate String? 
+  shortDescription String?
+
 
   fragranceFamily String
 

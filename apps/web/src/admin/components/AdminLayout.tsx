@@ -20,7 +20,7 @@ const sections: { label: string; path: string; icon: IconName; end?: boolean }[]
   { label: 'QR Codes', path: '/admin/qr-codes', icon: 'QrCode' },
   { label: 'Hardware Jobs', path: '/admin/hardware-jobs', icon: 'PackageSearch' },
   { label: 'AI Models', path: '/admin/ai-models', icon: 'BrainCircuit' },
-  { label: 'Support Tickets', path: '/admin/support-tickets', icon: 'Headphones' },
+  { label: 'Complaints', path: '/admin/support-tickets', icon: 'Headphones' },
   { label: 'Contact Messages', path: '/admin/contact-messages', icon: 'Mail' },
   { label: 'System Settings', path: '/admin/system-settings', icon: 'Settings' },
 ]
@@ -44,11 +44,17 @@ export function AdminLayout() {
           </div>
         </Link>
 
-        <div className="atelier-nav-caption">THE ATELIER <span>✧</span></div>
+        <div className="atelier-nav-caption">THE ATELIER</div>
         <nav aria-label="Admin navigation">
           {sections.map(s => (
             <NavLink key={s.path} end={s.end} to={s.path}>
-              <LegacyIcon name={s.icon} /> {s.label}
+              {s.label === 'Perfumes' ? (
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="9" y="2.5" width="6" height="3" rx="0.7" />
+                  <path d="M8 5.5h8v3H8zM8 8.5h8a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a3 3 0 0 1 3-3Z" />
+                  <path d="M9 13.5c2-1 4-1 6 0M9 17h6" />
+                </svg>
+              ) : <LegacyIcon name={s.icon} />} {s.label}
             </NavLink>
           ))}
         </nav>

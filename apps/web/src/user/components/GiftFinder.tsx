@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createGuestOrder, getRecommendations, uploadGiftVoice } from '../../shared/api'
 import { readSession } from '../../shared/auth'
-import type { CreatedOrder, Perfume, RecommendationItem, RecommendationRequest, RecommendationResponse } from '../../shared/types'
+import type { CreatedOrder, Perfume, RecommendationItem, RecommendationResponse } from '../../shared/types'
 import { ArrowUpRight, Check, ChevronLeft, Sparkles, X } from '../../shared/Icons'
 import { PerfumeMedia } from '../../shared/PerfumeMedia'
 
@@ -14,26 +14,17 @@ const occasions = [
   { value: 'Thank you', label: 'Thank you', hint: 'A thoughtful gesture' },
   { value: 'Just because', label: 'Just because', hint: 'A lovely surprise' },
 ] as const
-const moods = [
-  { value: 'fresh', label: 'Fresh & clean', hint: 'Crisp, airy, uplifting' },
-  { value: 'floral', label: 'Soft & floral', hint: 'Delicate, romantic' },
-  { value: 'warm', label: 'Warm & cozy', hint: 'Comforting, inviting' },
-  { value: 'woody', label: 'Deep & elegant', hint: 'Rich, sophisticated' },
+const personalities = [
+  { value: 'calm', label: 'Calm & gentle', hint: 'Thoughtful, peaceful, kind' },
+  { value: 'confident', label: 'Bold & confident', hint: 'Adventurous, self-assured' },
+  { value: 'elegant', label: 'Elegant & sophisticated', hint: 'Refined, graceful' },
+  { value: 'cheerful', label: 'Cheerful & energetic', hint: 'Bright, playful, lively' },
 ] as const
-const wearingOptions = [
-  { value: 'Everyday', label: 'Everyday', hint: 'Easy to wear' },
-  { value: 'Evenings', label: 'Evenings', hint: 'A little more presence' },
-  { value: 'Special occasions', label: 'Special occasions', hint: 'Something memorable' },
-] as const
-const intensityOptions = [
-  { value: 'LIGHT', label: 'Soft', hint: 'Close to the skin' },
-  { value: 'MEDIUM', label: 'Balanced', hint: 'Noticeable, not too much' },
-  { value: 'STRONG', label: 'Bold', hint: 'Makes an impression' },
-] as const
-const longevityOptions = [
-  { value: 'SHORT', label: 'A few hours' },
-  { value: 'MODERATE', label: 'Moderate' },
-  { value: 'LONG', label: 'Long-lasting' },
+const styles = [
+  { value: 'classic', label: 'Classic & timeless', hint: 'Polished, traditional style' },
+  { value: 'minimal', label: 'Simple & minimal', hint: 'Understated, effortless style' },
+  { value: 'modern', label: 'Modern & trendy', hint: 'Fresh, contemporary style' },
+  { value: 'expressive', label: 'Creative & expressive', hint: 'Distinctive, playful style' },
 ] as const
 const progress: Record<Stage, number> = { profile: 20, scent: 42, results: 64, checkout: 86, success: 100 }
 const formatPrice = (value: number | string) => `$${Number(value).toFixed(2)}`
@@ -60,13 +51,13 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const [recipientName, setRecipientName] = useState('')
   const [age, setAge] = useState('')
   const [occasion, setOccasion] = useState<string>()
-  const [wearing, setWearing] = useState<string>()
-  const [mood, setMood] = useState<string>()
+  const [personality, setPersonality] = useState<string>()
+  const [tastePath, setTastePath] = useState<'know' | 'discover' | null>(null)
+  const [personalStyle, setPersonalStyle] = useState<string>()
+  const [avoidScents, setAvoidScents] = useState('')
   const [budget, setBudget] = useState(90)
   const [notes, setNotes] = useState<string[]>([])
   const [families, setFamilies] = useState<string[]>([])
-  const [intensity, setIntensity] = useState<RecommendationRequest['intensity']>()
-  const [longevity, setLongevity] = useState<RecommendationRequest['longevity']>()
   const [description, setDescription] = useState('')
   const [result, setResult] = useState<RecommendationResponse | null>(null)
   const [selected, setSelected] = useState<RecommendationItem | null>(null)
@@ -116,9 +107,8 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     setter(current.includes(item) ? current.filter(v => v !== item) : [...current, item])
   const goTo = (next: Stage) => { setError(''); setStage(next) }
   const reset = () => {
-    setStage('profile'); setRecipientName(''); setAge(''); setOccasion(undefined); setWearing(undefined)
-    setMood(undefined); setBudget(90); setNotes([]); setFamilies([]); setIntensity(undefined)
-    setLongevity(undefined); setDescription(''); setResult(null); setSelected(null)
+    setStage('profile'); setRecipientName(''); setAge(''); setOccasion(undefined); setPersonality(undefined); setTastePath(null); setPersonalStyle(undefined); setAvoidScents('')
+    setBudget(90); setNotes([]); setFamilies([]); setDescription(''); setResult(null); setSelected(null)
     setEmail(''); setPhone(''); setMessageType('TEXT'); setMessageText(''); setOrder(null)
     setVoiceReady(false); setVoiceError(''); setError('')
   }
@@ -137,19 +127,18 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     try {
       const extra = [
         occasion && `Gift occasion: ${occasion}.`,
-        wearing && `The perfume is mainly for: ${wearing}.`,
-        mood && `Desired scent mood: ${moods.find(m => m.value === mood)?.label || mood}.`,
-        description.trim() && `Other preferences: ${description.trim()}`,
+        tastePath === 'discover' && 'The gift buyer does not know the recipient’s fragrance preferences. Do not assume they like particular notes or fragrance families.',
+        tastePath === 'discover' && personality && `Recipient personality (a loose gifting cue, not a known fragrance preference): ${personalities.find(p => p.value === personality)?.label || personality}.`,
+        tastePath === 'discover' && personalStyle && `Recipient personal style (a loose gifting cue): ${styles.find(p => p.value === personalStyle)?.label || personalStyle}.`,
+        tastePath === 'know' && avoidScents.trim() && `Recipient dislikes these scents: ${avoidScents.trim()}.`,
+        description.trim() && `Other known details: ${description.trim()}.`,
       ].filter(Boolean).join(' ').slice(0, 500)
       const response = await getRecommendations({
         recipientName: recipientName.trim(),
         age: age.trim() ? Number(age) : undefined,
         budget,
-        // The optional style maps to the backend's fragranceStyle field.
-        fragranceStyle: mood || undefined,
-        fragrancePreferences: families.slice(0, 20),
-        preferredNotes: notes.slice(0, 20),
-        intensity, longevity,
+        fragrancePreferences: tastePath === 'know' ? families.slice(0, 20) : [],
+        preferredNotes: tastePath === 'know' ? notes.slice(0, 20) : [],
         description: extra || undefined,
       })
       setResult(response)
@@ -204,11 +193,12 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
       <span className="finder-editorial-kicker">THE ART OF THOUGHTFUL GIFTING</span>
       <h2>Made for <em>someone special.</em></h2>
       <p>A beautiful scent, chosen with care. A personal message, remembered long after the gift is opened.</p>
-      <div className="finder-editorial-badges"><span>Curated scents</span><span>Personal messages</span><span>PERFUMIA wrapping</span></div>
+      <div className="finder-editorial-badges"><span><b>♧</b>Curated<br/>scents</span><span><b>✉</b>Personal<br/>messages</span></div>
+      <span className="finder-hero-signature">More than a fragrance<br/><em>A feeling.</em></span>
     </div>
     <aside className="finder-panel">
       <div className="finder-topbar">
-        <div><span className="finder-logo">✧</span><span><strong>PERFUMIA STUDIO</strong><small>Your personal fragrance concierge</small></span></div>
+        <div><span><strong>PERFUMIA STUDIO</strong><small>Your personal fragrance concierge</small></span></div>
         <button type="button" className="finder-close" onClick={close} aria-label="Close" disabled={busy || voiceBusy}><X/></button>
       </div>
       <div className="finder-progress" aria-label={`${progress[stage]}% complete`}><span style={{ width: `${progress[stage]}%` }}/></div>
@@ -220,8 +210,8 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <p className="finder-lead">Tell us who you are celebrating and what you would like to spend. We will take care of the scent details next.</p>
           <div className="finder-section-label"><strong>01 / The recipient</strong><small>Just the essentials</small></div>
           <div className="field-grid two finder-basic-fields">
-            <label><span>Recipient’s name <b>*</b></span><input autoFocus value={recipientName} onChange={e => setRecipientName(e.target.value)} maxLength={80} placeholder="e.g. Lina" autoComplete="off" /></label>
-            <label><span>Age <small>(optional)</small></span><input type="number" min="1" max="120" value={age} onChange={e => setAge(e.target.value)} placeholder="e.g. 24" inputMode="numeric" /></label>
+            <label><span>Recipient’s name <b>*</b></span><input autoFocus value={recipientName} onChange={e => setRecipientName(e.target.value)} maxLength={80} autoComplete="off" /></label>
+            <label><span>Age <small>(optional)</small></span><input type="number" min="1" max="120" value={age} onChange={e => setAge(e.target.value)} inputMode="numeric" /></label>
           </div>
           <div className="finder-section-label"><strong>02 / What are we celebrating?</strong><small>Optional</small></div>
           <ChoiceGrid items={occasions} value={occasion} onChoose={setOccasion} />
@@ -238,25 +228,37 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
         {stage === 'scent' && <>
           <button className="finder-mini-back" type="button" onClick={() => goTo('profile')}><ChevronLeft/> Back to the recipient</button>
           <span className="finder-step">02 — FIND THEIR SCENT</span>
-          <h2>What smells <em>like them?</em></h2>
-          <p className="finder-lead">Pick what you know. Every choice is optional, and our recommendations will come from the perfumes actually in stock.</p>
-          <div className="finder-section-label"><strong>01 / What fragrance mood suits them?</strong><small>Choose one</small></div>
-          <ChoiceGrid items={moods} value={mood} onChoose={setMood}/>
-          <div className="finder-section-label"><strong>02 / Scents they enjoy</strong><small>Select any</small></div>
-          <div className="finder-scent-group"><span className="finder-group-title">Fragrance families in our collection</span>
-            <div className="chip-row">{familyOptions.length ? familyOptions.map(family => <button type="button" key={family} aria-pressed={families.includes(family)} className={families.includes(family) ? 'active' : ''} onClick={() => toggle(family, families, setFamilies)}>{families.includes(family) && <Check/>}{family}</button>) : <p className="finder-muted">Families will appear here when perfumes are available in the catalog.</p>}</div>
-          </div>
-          <div className="finder-scent-group"><span className="finder-group-title">Notes from available fragrances</span>
-            <div className="chip-row">{noteOptions.length ? noteOptions.map(note => <button type="button" key={note} aria-pressed={notes.includes(note)} className={notes.includes(note) ? 'active' : ''} onClick={() => toggle(note, notes, setNotes)}>{notes.includes(note) && <Check/>}{note}</button>) : <p className="finder-muted">Fragrance notes will appear when the collection is stocked.</p>}</div>
-          </div>
-          <div className="finder-section-label"><strong>03 / How will they wear it?</strong><small>Optional</small></div>
-          <ChoiceGrid items={wearingOptions} value={wearing} onChoose={setWearing} className="finder-choice-three"/>
-          <div className="finder-section-label"><strong>04 / Preferred strength & wear time</strong><small>Optional</small></div>
-          <div className="finder-preference-box"><span>How noticeable should it be?</span><div className="finder-segmented">{intensityOptions.map(item => <button type="button" aria-pressed={intensity === item.value} className={intensity === item.value ? 'active' : ''} key={item.value} onClick={() => setIntensity(intensity === item.value ? undefined : item.value)} title={item.hint}>{item.label}</button>)}</div></div>
-          <div className="finder-preference-box"><span>How long should the scent last?</span><div className="finder-segmented">{longevityOptions.map(item => <button type="button" aria-pressed={longevity === item.value} className={longevity === item.value ? 'active' : ''} key={item.value} onClick={() => setLongevity(longevity === item.value ? undefined : item.value)}>{item.label}</button>)}</div></div>
-          <label className="textarea-field finder-remarks"><span>Anything else that could help? <small>(optional)</small></span><textarea maxLength={220} rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. They love light citrus scents and dislike anything too sweet…" /></label>
-          <button className="finder-next sparkle" type="button" disabled={busy} onClick={submitRecommendation}><Sparkles/> {busy ? 'Finding their fragrances…' : 'Find their perfume matches'} <ArrowUpRight/></button>
-          <p className="finder-fineprint">Up to three suggestions, selected from the available catalog within your budget. Preferences guide the ranking rather than guarantee exclusions.</p>
+          <h2>Let's find <em>their fragrance.</em></h2>
+          <p className="finder-lead">You don't need to be a perfume expert. Tell us what you know about the person receiving your gift.</p>
+          <div className="finder-scent-choice-box"><div className="finder-section-label"><strong>01. Do you know their fragrance taste?</strong><small>Choose a path</small></div>
+          <ChoiceGrid items={[
+            { value: 'know', label: 'I know their taste', hint: 'I know some scents they enjoy' },
+            { value: 'discover', label: 'Help me discover', hint: "I'm not sure what they like" },
+          ]} value={tastePath || undefined} onChoose={value => {
+            setTastePath(value === 'know' || value === 'discover' ? value : null)
+          }} /></div>
+          {tastePath === 'know' && <>
+            <div className="finder-section-label"><strong>02 / Which scents do they enjoy?</strong><small>Choose any you know</small></div>
+            <div className="finder-scent-group"><span className="finder-group-title">Fragrance families in our collection</span>
+              <div className="chip-row">{familyOptions.length ? familyOptions.map(family => <button type="button" key={family} aria-pressed={families.includes(family)} className={families.includes(family) ? 'active' : ''} onClick={() => toggle(family, families, setFamilies)}>{families.includes(family) && <Check/>}{family}</button>) : <p className="finder-muted">Families will appear here when perfumes are available in the catalog.</p>}</div>
+            </div>
+            <div className="finder-scent-group"><span className="finder-group-title">Notes from available fragrances</span>
+              <div className="chip-row">{noteOptions.length ? noteOptions.map(note => <button type="button" key={note} aria-pressed={notes.includes(note)} className={notes.includes(note) ? 'active' : ''} onClick={() => toggle(note, notes, setNotes)}>{notes.includes(note) && <Check/>}{note}</button>) : <p className="finder-muted">Fragrance notes will appear when the collection is stocked.</p>}</div>
+            </div>
+            <label className="textarea-field finder-remarks"><span>Any scents they dislike? <small>(optional)</small></span><textarea maxLength={180} rows={2} value={avoidScents} onChange={e => setAvoidScents(e.target.value)} placeholder="e.g. Very sweet or heavy scents" /></label>
+            <label className="textarea-field finder-remarks"><span>Anything else you know? <small>(optional)</small></span><textarea maxLength={220} rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. Their favorite perfume or scent" /></label>
+          </>}
+          {tastePath === 'discover' && <>
+            <p className="finder-lead">That's perfectly fine. A few details can help us suggest thoughtful gift options. These are clues, not guarantees of their fragrance taste.</p>
+            <div className="finder-section-label"><strong>02 / How would you describe their personality?</strong><small>Optional</small></div>
+            <ChoiceGrid items={personalities} value={personality} onChoose={setPersonality}/>
+            <div className="finder-section-label"><strong>03 / How would you describe their style?</strong><small>Optional</small></div>
+            <ChoiceGrid items={styles} value={personalStyle} onChoose={setPersonalStyle}/>
+            <label className="textarea-field finder-remarks"><span>Anything else about them? <small>(optional)</small></span><textarea maxLength={220} rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="e.g. They love elegant, understated gifts" /></label>
+            <p className="finder-fineprint">Not sure about an answer? Skip it. We'll still suggest up to three in-stock perfumes within your budget.</p>
+          </>}
+          <button className="finder-next sparkle" type="button" disabled={busy || !tastePath} onClick={submitRecommendation}><Sparkles/> {busy ? 'Finding their fragrances…' : 'Find their perfume matches'} <ArrowUpRight/></button>
+          <p className="finder-fineprint">Up to three suggestions, selected from the available catalog within your budget. These are suggestions, not a guarantee of personal taste. Stated dislikes are provided as guidance, not strict exclusions.</p>
         </>}
 
         {stage === 'results' && result && <>

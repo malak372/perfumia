@@ -86,6 +86,9 @@ export class AdminPerfumesService {
     async create(
         dto: CreateAdminPerfumeDto,
     ) {
+        if (dto.productionDate && dto.expirationDate && dto.expirationDate < dto.productionDate) {
+            throw new BadRequestException('Expiration date cannot be earlier than production date');
+        }
         const sku =
             this.normalizeRequiredString(
                 dto.sku,
@@ -156,6 +159,15 @@ export class AdminPerfumesService {
                         dto.imageStoragePath,
                     ),
 
+                collection: this.normalizeOptionalString(dto.collection),
+                size: this.normalizeOptionalString(dto.size),
+                gender: this.normalizeOptionalString(dto.gender),
+                country: this.normalizeOptionalString(dto.country),
+                referenceCode: this.normalizeOptionalString(dto.referenceCode),
+                barcode: this.normalizeOptionalString(dto.barcode),
+                productionDate: this.normalizeOptionalString(dto.productionDate),
+                expirationDate: this.normalizeOptionalString(dto.expirationDate),
+                shortDescription: this.normalizeOptionalString(dto.shortDescription),
                 active: true,
             });
 
@@ -468,6 +480,9 @@ export class AdminPerfumesService {
         id: string,
         dto: UpdateAdminPerfumeDto,
     ) {
+        if (dto.productionDate && dto.expirationDate && dto.expirationDate < dto.productionDate) {
+            throw new BadRequestException('Expiration date cannot be earlier than production date');
+        }
         await this.ensureExists(
             id,
         );
@@ -512,8 +527,51 @@ export class AdminPerfumesService {
             | 'LONG';
             description?: string | null;
             imageStoragePath?: string | null;
+            collection?: string | null;
+            size?: string | null;
+            gender?: string | null;
+            country?: string | null;
+            referenceCode?: string | null;
+            barcode?: string | null;
+            productionDate?: string | null;
+            expirationDate?: string | null;
+            shortDescription?: string | null;
             active?: boolean;
         } = {};
+
+        if (dto.collection !== undefined) {
+            updateData.collection = this.normalizeOptionalString(dto.collection);
+        }
+
+        if (dto.size !== undefined) {
+            updateData.size = this.normalizeOptionalString(dto.size);
+        }
+
+        if (dto.gender !== undefined) {
+            updateData.gender = this.normalizeOptionalString(dto.gender);
+        }
+
+        if (dto.country !== undefined) {
+            updateData.country = this.normalizeOptionalString(dto.country);
+        }
+
+        if (dto.referenceCode !== undefined) {
+            updateData.referenceCode = this.normalizeOptionalString(dto.referenceCode);
+        }
+
+        if (dto.barcode !== undefined) {
+            updateData.barcode = this.normalizeOptionalString(dto.barcode);
+        }
+
+        if (dto.productionDate !== undefined) {
+            updateData.productionDate = this.normalizeOptionalString(dto.productionDate);
+        }
+        if (dto.expirationDate !== undefined) {
+            updateData.expirationDate = this.normalizeOptionalString(dto.expirationDate);
+        }
+        if (dto.shortDescription !== undefined) {
+            updateData.shortDescription = this.normalizeOptionalString(dto.shortDescription);
+        }
 
         if (dto.sku !== undefined) {
             updateData.sku =
@@ -900,9 +958,9 @@ export class AdminPerfumesService {
      * Normalizes an optional string.
      */
     private normalizeOptionalString(
-        value?: string,
+        value?: string | null,
     ) {
-        if (value === undefined) {
+        if (value == null) {
             return null;
         }
 
