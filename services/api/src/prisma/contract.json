@@ -2817,8 +2817,29 @@
                   "kind": "scalar"
                 }
               },
+              "barcode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "brand": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "collection": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "country": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -2838,8 +2859,22 @@
                   "kind": "scalar"
                 }
               },
+              "expirationDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "fragranceFamily": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "gender": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -2909,6 +2944,34 @@
                     "precision": 10,
                     "scale": 2
                   }
+                }
+              },
+              "productionDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "referenceCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "shortDescription": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "size": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "sku": {
@@ -3001,8 +3064,17 @@
                 "active": {
                   "column": "active"
                 },
+                "barcode": {
+                  "column": "barcode"
+                },
                 "brand": {
                   "column": "brand"
+                },
+                "collection": {
+                  "column": "collection"
+                },
+                "country": {
+                  "column": "country"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -3010,8 +3082,14 @@
                 "description": {
                   "column": "description"
                 },
+                "expirationDate": {
+                  "column": "expirationDate"
+                },
                 "fragranceFamily": {
                   "column": "fragranceFamily"
+                },
+                "gender": {
+                  "column": "gender"
                 },
                 "id": {
                   "column": "id"
@@ -3033,6 +3111,18 @@
                 },
                 "price": {
                   "column": "price"
+                },
+                "productionDate": {
+                  "column": "productionDate"
+                },
+                "referenceCode": {
+                  "column": "referenceCode"
+                },
+                "shortDescription": {
+                  "column": "shortDescription"
+                },
+                "size": {
+                  "column": "size"
                 },
                 "sku": {
                   "column": "sku"
@@ -6491,10 +6581,25 @@
                   "nativeType": "bool",
                   "nullable": false
                 },
+                "barcode": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "brand": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "collection": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "country": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "createdAt": {
                   "codecId": "pg/timestamptz-temporal@1",
@@ -6510,10 +6615,20 @@
                   "nativeType": "text",
                   "nullable": true
                 },
+                "expirationDate": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "fragranceFamily": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
                   "nullable": false
+                },
+                "gender": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -6566,6 +6681,26 @@
                     "precision": 10,
                     "scale": 2
                   }
+                },
+                "productionDate": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "referenceCode": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "shortDescription": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "size": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "sku": {
                   "codecId": "pg/text@1",
@@ -7820,7 +7955,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c6904c307a59cb4eaae3d531a7386feba0e3ae2a6ed02f484923e8423a7f3916"
+    "storageHash": "3045bb9ca0d17efede3787af38d550da38c09b92b9c4f16463c6603ffe1c7e18"
   },
   "execution": {
     "executionHash": "2137b12867ee3f709c58290387738832378b47ba65e4700d426c8691a59cd9f2",

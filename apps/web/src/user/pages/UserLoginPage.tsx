@@ -78,7 +78,7 @@ export function UserLoginPage() {
       <button className="pf-auth-submit" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in to PERFUMIA'}<span aria-hidden="true">↗</span></button>
     </form>
     <div className="pf-auth-account-options">
-      <div className="pf-auth-account-topline"><span className="pf-auth-account-sparkle" aria-hidden="true">✧</span><span>NEW TO PERFUMIA?</span></div>
+      <div className="pf-auth-account-topline"><span>NEW TO PERFUMIA?</span></div>
       <Link className="pf-auth-secondary-action" to="/register">Create your account <span aria-hidden="true">↗</span></Link>
       <p className="pf-auth-guest">Just exploring? <Link to="/">Continue as a guest</Link> — no account needed.</p>
     </div>

@@ -20,6 +20,15 @@ export interface Perfume {
   active?: boolean
   createdAt?: string
   updatedAt?: string
+  collection?: string | null
+  size?: string | null
+  gender?: string | null
+  country?: string | null
+  referenceCode?: string | null
+  barcode?: string | null
+  productionDate?: string | null
+  expirationDate?: string | null
+  shortDescription?: string | null
 }
 
 export interface RecommendationItem {
@@ -161,4 +170,13 @@ export interface AdminPerfumePayload {
   intensity?: ScentIntensity
   longevity?: LongevityPreference
   description?: string
+  collection?: string | null
+  size?: string | null
+  gender?: string | null
+  country?: string | null
+  referenceCode?: string | null
+  barcode?: string | null
+  productionDate?: string | null
+  expirationDate?: string | null
+  shortDescription?: string | null
 }

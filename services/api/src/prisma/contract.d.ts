@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c6904c307a59cb4eaae3d531a7386feba0e3ae2a6ed02f484923e8423a7f3916'>;
+  StorageHashBase<'3045bb9ca0d17efede3787af38d550da38c09b92b9c4f16463c6603ffe1c7e18'>;
 export type ExecutionHash =
   ExecutionHashBase<'2137b12867ee3f709c58290387738832378b47ba65e4700d426c8691a59cd9f2'>;
 export type ProfileHash =
@@ -451,6 +451,15 @@ export type FieldOutputTypes = {
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly brand: CodecTypes['pg/text@1']['output'];
       readonly price: Numeric<10, 2>;
+      readonly collection: CodecTypes['pg/text@1']['output'] | null;
+      readonly size: CodecTypes['pg/text@1']['output'] | null;
+      readonly gender: CodecTypes['pg/text@1']['output'] | null;
+      readonly country: CodecTypes['pg/text@1']['output'] | null;
+      readonly referenceCode: CodecTypes['pg/text@1']['output'] | null;
+      readonly barcode: CodecTypes['pg/text@1']['output'] | null;
+      readonly productionDate: CodecTypes['pg/text@1']['output'] | null;
+      readonly expirationDate: CodecTypes['pg/text@1']['output'] | null;
+      readonly shortDescription: CodecTypes['pg/text@1']['output'] | null;
       readonly fragranceFamily: CodecTypes['pg/text@1']['output'];
       readonly notes: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
       readonly tags: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
@@ -772,6 +781,15 @@ export type FieldInputTypes = {
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly brand: CodecTypes['pg/text@1']['input'];
       readonly price: CodecTypes['pg/numeric@1']['input'];
+      readonly collection: CodecTypes['pg/text@1']['input'] | null;
+      readonly size: CodecTypes['pg/text@1']['input'] | null;
+      readonly gender: CodecTypes['pg/text@1']['input'] | null;
+      readonly country: CodecTypes['pg/text@1']['input'] | null;
+      readonly referenceCode: CodecTypes['pg/text@1']['input'] | null;
+      readonly barcode: CodecTypes['pg/text@1']['input'] | null;
+      readonly productionDate: CodecTypes['pg/text@1']['input'] | null;
+      readonly expirationDate: CodecTypes['pg/text@1']['input'] | null;
+      readonly shortDescription: CodecTypes['pg/text@1']['input'] | null;
       readonly fragranceFamily: CodecTypes['pg/text@1']['input'];
       readonly notes: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
       readonly tags: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
@@ -1089,10 +1107,15 @@ export type StorageColumnTypes = {
     };
     readonly perfume: {
       readonly active: CodecTypes['pg/bool@1']['output'];
+      readonly barcode: CodecTypes['pg/text@1']['output'] | null;
       readonly brand: CodecTypes['pg/text@1']['output'];
+      readonly collection: CodecTypes['pg/text@1']['output'] | null;
+      readonly country: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly description: CodecTypes['pg/text@1']['output'] | null;
+      readonly expirationDate: CodecTypes['pg/text@1']['output'] | null;
       readonly fragranceFamily: CodecTypes['pg/text@1']['output'];
+      readonly gender: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly imageStoragePath: CodecTypes['pg/text@1']['output'] | null;
       readonly intensity: 'LIGHT' | 'MEDIUM' | 'STRONG' | null;
@@ -1100,6 +1123,10 @@ export type StorageColumnTypes = {
       readonly name: CodecTypes['pg/text@1']['output'];
       readonly notes: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
       readonly price: Numeric<10, 2>;
+      readonly productionDate: CodecTypes['pg/text@1']['output'] | null;
+      readonly referenceCode: CodecTypes['pg/text@1']['output'] | null;
+      readonly shortDescription: CodecTypes['pg/text@1']['output'] | null;
+      readonly size: CodecTypes['pg/text@1']['output'] | null;
       readonly sku: CodecTypes['pg/text@1']['output'];
       readonly tags: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -1410,10 +1437,15 @@ export type StorageColumnInputTypes = {
     };
     readonly perfume: {
       readonly active: CodecTypes['pg/bool@1']['input'];
+      readonly barcode: CodecTypes['pg/text@1']['input'] | null;
       readonly brand: CodecTypes['pg/text@1']['input'];
+      readonly collection: CodecTypes['pg/text@1']['input'] | null;
+      readonly country: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly description: CodecTypes['pg/text@1']['input'] | null;
+      readonly expirationDate: CodecTypes['pg/text@1']['input'] | null;
       readonly fragranceFamily: CodecTypes['pg/text@1']['input'];
+      readonly gender: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly imageStoragePath: CodecTypes['pg/text@1']['input'] | null;
       readonly intensity: 'LIGHT' | 'MEDIUM' | 'STRONG' | null;
@@ -1421,6 +1453,10 @@ export type StorageColumnInputTypes = {
       readonly name: CodecTypes['pg/text@1']['input'];
       readonly notes: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
       readonly price: CodecTypes['pg/numeric@1']['input'];
+      readonly productionDate: CodecTypes['pg/text@1']['input'] | null;
+      readonly referenceCode: CodecTypes['pg/text@1']['input'] | null;
+      readonly shortDescription: CodecTypes['pg/text@1']['input'] | null;
+      readonly size: CodecTypes['pg/text@1']['input'] | null;
       readonly sku: CodecTypes['pg/text@1']['input'];
       readonly tags: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
       readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -1592,6 +1628,15 @@ export namespace Models {
     name: CodecTypes['pg/text@1']['output'];
     brand: CodecTypes['pg/text@1']['output'];
     price: Numeric<10, 2>;
+    collection: CodecTypes['pg/text@1']['output'] | null;
+    size: CodecTypes['pg/text@1']['output'] | null;
+    gender: CodecTypes['pg/text@1']['output'] | null;
+    country: CodecTypes['pg/text@1']['output'] | null;
+    referenceCode: CodecTypes['pg/text@1']['output'] | null;
+    barcode: CodecTypes['pg/text@1']['output'] | null;
+    productionDate: CodecTypes['pg/text@1']['output'] | null;
+    expirationDate: CodecTypes['pg/text@1']['output'] | null;
+    shortDescription: CodecTypes['pg/text@1']['output'] | null;
     fragranceFamily: CodecTypes['pg/text@1']['output'];
     notes: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
     tags: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
@@ -3453,6 +3498,51 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/numeric@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+                readonly collection: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly size: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly gender: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly country: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly referenceCode: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly barcode: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly productionDate: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly expirationDate: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly shortDescription: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly fragranceFamily: {
                   readonly nativeType: 'text';
@@ -5912,6 +6002,42 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
                 };
               };
+              readonly collection: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly size: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly gender: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly country: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly referenceCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly barcode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly productionDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly expirationDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly shortDescription: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly fragranceFamily: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -6013,6 +6139,15 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly brand: { readonly column: 'brand' };
                 readonly price: { readonly column: 'price' };
+                readonly collection: { readonly column: 'collection' };
+                readonly size: { readonly column: 'size' };
+                readonly gender: { readonly column: 'gender' };
+                readonly country: { readonly column: 'country' };
+                readonly referenceCode: { readonly column: 'referenceCode' };
+                readonly barcode: { readonly column: 'barcode' };
+                readonly productionDate: { readonly column: 'productionDate' };
+                readonly expirationDate: { readonly column: 'expirationDate' };
+                readonly shortDescription: { readonly column: 'shortDescription' };
                 readonly fragranceFamily: { readonly column: 'fragranceFamily' };
                 readonly notes: { readonly column: 'notes' };
                 readonly tags: { readonly column: 'tags' };

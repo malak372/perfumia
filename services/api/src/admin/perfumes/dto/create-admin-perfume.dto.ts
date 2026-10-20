@@ -15,6 +15,7 @@ import {
     IsNumber,
     IsOptional,
     IsString,
+    Matches,
     MaxLength,
     Min,
 } from 'class-validator';
@@ -141,4 +142,50 @@ export class CreateAdminPerfumeDto {
     @IsString()
     @MaxLength(500)
     imageStoragePath?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(150)
+    collection?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(40)
+    size?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(20)
+    gender?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    country?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    referenceCode?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(80)
+    barcode?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @Matches(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+    productionDate?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @Matches(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+    expirationDate?: string | null;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(500)
+    shortDescription?: string | null;
+
 }
