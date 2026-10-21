@@ -21,7 +21,10 @@ class ApiError(Exception):
 
 
 def api_origin() -> str:
-    origin = os.getenv("PERFUMIA_API_URL", DEFAULT_API_URL).strip().rstrip("/")
+    # VITE_API_URL is the website's build-time variable; native Python needs
+    # a runtime variable. Respect either, with PERFUMIA_API_URL taking priority.
+    origin = (os.getenv("PERFUMIA_API_URL") or os.getenv("VITE_API_URL")
+              or DEFAULT_API_URL).split(",", 1)[0].strip().rstrip("/")
     if not re.fullmatch(r"https://[^\s/]+(?:/[^?#]*)?", origin):
         raise ApiError("Configure PERFUMIA_API_URL with an HTTPS API address.")
     return origin
@@ -64,11 +67,40 @@ def _request(path: str, *, method: str = "GET", data: dict[str, Any] | None = No
         raise ApiError("The PERFUMIA server returned an invalid response.") from exc
 
 
-def list_perfumes() -> list[dict]:
+def catalog_snapshot() -> dict:
+    """Same GET/catalog filter as GiftFinder.tsx, plus accurate empty-state counts.
+
+    This does not add fake scents or fetch from administrator-only routes.
+    """
     value = _request("/user/perfumes")
     if not isinstance(value, list) or any(not isinstance(p, dict) for p in value):
         raise ApiError("The perfume catalog format is not supported.")
-    return [p for p in value if p.get("active") is not False and p.get("inStock") is not False]
+    # The public endpoint returns all *active* perfume records, including
+    # out-of-stock items. A missing inStock flag is treated conservatively for
+    # ordering, but must never erase a legitimate family/note from the catalog.
+    active = [p for p in value if p.get("active") is not False]
+    available = [p for p in active if p.get("inStock") is True or
+                 (p.get("inStock") is None and _positive_stock(p.get("availableStock")))]
+    return {
+        "allPerfumes": active,        # show real notes / families even before bin restocking
+        "perfumes": available,        # ONLY server-confirmed in-stock candidates
+        "total": len(value),
+        "active": len(active),
+        "available": len(available),
+        "unavailable": len(active) - len(available),
+    }
+
+
+def _positive_stock(value: Any) -> bool:
+    try:
+        return float(value) > 0
+    except (ValueError, TypeError):
+        return False
+
+
+def list_perfumes() -> list[dict]:
+    """Public catalog in the same shape as the website's listPerfumes()."""
+    return catalog_snapshot()["perfumes"]
 
 
 def recommend(*, name: str, age: str, occasion: str, budget: int,

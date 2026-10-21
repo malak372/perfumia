@@ -20,6 +20,15 @@ if ! "$PYTHON_BIN" -c 'from PyQt5.QtWidgets import QApplication' >/dev/null 2>&1
   sudo apt-get install -y python3-pyqt5 qtwayland5
 fi
 
+# Noto Arabic improves letter shaping and legibility on the 7-inch display.
+if command -v fc-match >/dev/null 2>&1; then
+  if ! fc-match -f '%{family}\n' 'Noto Sans Arabic' | grep -q 'Noto Sans Arabic'; then
+    echo 'Installing Arabic font support...'
+    sudo apt-get update
+    sudo apt-get install -y fonts-noto-core
+  fi
+fi
+
 mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/perfumia-kiosk.desktop" <<EOF
 [Desktop Entry]
@@ -27,7 +36,7 @@ Version=1.0
 Type=Application
 Name=PERFUMIA Atelier
 Comment=Native interactive fragrance experience for the Raspberry Pi touch screen
-Exec=$PYTHON_BIN "$APP_DIR/app.py"
+Exec=/usr/bin/env bash "$APP_DIR/run.sh"
 Path=$APP_DIR
 Icon=$APP_DIR/perfumia-icon.png
 Terminal=false
@@ -44,7 +53,7 @@ fi
 printf '\nPERFUMIA is installed for user: %s\n' "$USER"
 printf 'Open it from the applications menu: PERFUMIA Atelier\n'
 printf 'Or from the Raspberry Pi desktop terminal:\n'
-printf '  %s "%s/app.py"\n' "$PYTHON_BIN" "$APP_DIR"
+printf '  bash "%s/run.sh"\n' "$APP_DIR"
 if [[ "$AUTOSTART" -eq 0 ]]; then
   printf 'To enable auto-start later: bash "%s/install.sh" --autostart\n' "$APP_DIR"
 fi

@@ -7,6 +7,8 @@ and (only after an explicit tap) guest KIOSK order creation. No pump/motor calls
 from __future__ import annotations
 
 import argparse
+import faulthandler
+import traceback
 import math
 import re
 import sys
@@ -25,7 +27,8 @@ try:
 except ImportError as exc:
     sys.exit("PyQt5 is missing. Run: sudo apt install python3-pyqt5 qtwayland5\n" + str(exc))
 
-from api_client import ApiError, create_order, list_perfumes, recommend
+from api_client import ApiError, catalog_snapshot, create_order, recommend
+import i18n
 
 ROOT = Path(__file__).resolve().parent
 INK = QColor("#482b2c")
@@ -55,6 +58,7 @@ STYLES = [
     ("expressive", "Creative & expressive", "Distinctive, playful style", "✽"),
 ]
 STAGES = {
+    "catalog": ("PERFUME COLLECTION", "Discover the", "fragrance edit.", "Explore every active fragrance, including those awaiting restock."),
     "recipient": ("01 / THE PERSON", "Every story", "begins with someone.", "Who are we choosing this beautiful scent for?"),
     "occasion": ("02 / THE MOMENT", "Celebrate the", "little things.", "What makes this gift special? You can skip."),
     "budget": ("03 / YOUR BUDGET", "A beautiful choice,", "at your price.", "Set the maximum fragrance price in dollars."),
@@ -129,11 +133,16 @@ def rgba(hex_value: str, alpha: int) -> QColor:
     return value
 
 
+AR_UI = "Noto Sans Arabic"
+AR_DISPLAY = "Noto Sans Arabic"
+
+
 def font(pixel_size: int, family: str = SANS, bold: bool = False, tracking: float = 0) -> QFont:
+    """Never force Latin lettering into an Arabic font; Qt shapes Arabic itself."""
     f = QFont(family)
-    f.setPixelSize(pixel_size)
+    f.setPixelSize(max(10, int(pixel_size)))
     f.setBold(bold)
-    if tracking:
+    if tracking and not family.startswith("Noto"):
         f.setLetterSpacing(QFont.AbsoluteSpacing, tracking)
     return f
 
@@ -141,8 +150,20 @@ def font(pixel_size: int, family: str = SANS, bold: bool = False, tracking: floa
 def text(p: QPainter, x: float, y: float, w: float, h: float, value: str,
          size: int, color: QColor = INK, *, serif: bool = False, bold: bool = False,
          align=Qt.AlignLeft | Qt.AlignVCenter, tracking: float = 0) -> None:
+    value = i18n.tr(value)
+    arabic = i18n.has_arabic(value)
     p.setPen(color)
-    p.setFont(font(size, SERIF if serif else SANS, bold, tracking))
+    chosen_family = (AR_DISPLAY if serif else AR_UI) if arabic else (SERIF if serif else SANS)
+    chosen_size = min(size, 33) if arabic and serif else size
+    chosen_font = font(chosen_size, chosen_family, bold, 0 if arabic else tracking)
+    # Keep the *full* Arabic heading inside its rectangle. No cut words or ellipsis.
+    if arabic:
+        while chosen_size > 15 and QFontMetrics(chosen_font).horizontalAdvance(value) > w - 22:
+            chosen_size -= 1
+            chosen_font = font(chosen_size, chosen_family, bold)
+        if (int(align) & int(Qt.AlignHorizontal_Mask)) == int(Qt.AlignLeft):
+            align = (int(align) & ~int(Qt.AlignHorizontal_Mask)) | int(Qt.AlignRight)
+    p.setFont(chosen_font)
     p.drawText(QRectF(x, y, w, h), int(align), value)
 
 
@@ -337,6 +358,8 @@ class Atelier(QWidget):
         self.hero_photo = QPixmap(str(ROOT / "kiosk-hero.jpg"))
         self.journey_photo = QPixmap(str(ROOT / "kiosk-journey.jpg"))
         self.stage = "welcome"
+        self.catalog_return_stage = "welcome"
+        self._paint_failure = ""
         self.since = time.monotonic()
         self.last_activity = time.monotonic()
         self.hitboxes: list[tuple[QRectF, str]] = []
@@ -346,7 +369,10 @@ class Atelier(QWidget):
         self.image_workers: list[Worker] = []
         self.api_workers: list[Worker] = []
         self.images: dict[str, QPixmap] = {}
-        self.catalog: list[dict] = []
+        self.image_pending: set[str] = set()
+        self.catalog: list[dict] = []  # all public ACTIVE perfume records
+        self.available_catalog: list[dict] = []  # stock-eligible ONLY
+        self.catalog_meta: dict = {"total": 0, "active": 0, "available": 0, "unavailable": 0}
         self.catalog_state = "loading"
         self.catalog_error = ""
         self.catalog_workers: list[Worker] = []
@@ -354,6 +380,8 @@ class Atelier(QWidget):
         self.notice = ""
         self.notice_until = 0.0
         self.editor: str | None = None
+        self.original_edit_value = ""
+        self.language = "en"
         self.keyboard_lang = "en"
         self.keyboard_symbols = False
         self.shift = False
@@ -371,7 +399,7 @@ class Atelier(QWidget):
     def reset_values(self):
         self.values = {"name": "", "age": "", "occasion": "", "taste": "",
                        "personality": "", "style": "", "dislikes": "", "other": "",
-                       "email": "", "phone": "", "message": "", "message_type": "NONE"}
+                       "email": "", "phone": "", "message": "", "message_type": "TEXT"}
         self.budget = 90  # Matches the website's budget starting value.
         self.families: list[str] = []
         self.notes: list[str] = []
@@ -430,17 +458,25 @@ class Atelier(QWidget):
             return
         self.catalog_state = "loading"
         self.catalog_error = ""
-        worker = Worker(list_perfumes)
+        worker = Worker(catalog_snapshot)
         self.catalog_workers.append(worker)
 
-        def loaded(items):
-            self.catalog = items
+        def loaded(snapshot):
+            self.catalog = snapshot["allPerfumes"]
+            self.available_catalog = snapshot["perfumes"]
+            self.catalog_meta = snapshot
             self.catalog_state = "ready"
+            if self.stage == "catalog":
+                self.load_catalog_images()
             self.update()
 
         def failed(message):
             self.catalog_state = "error"
             self.catalog_error = str(message)[:230]
+            # Do not silently show a stale collection as if it were live.
+            self.catalog = []
+            self.available_catalog = []
+            self.catalog_meta = {"total": 0, "active": 0, "available": 0, "unavailable": 0}
             self.update()
 
         worker.succeeded.connect(loaded)
@@ -449,6 +485,34 @@ class Atelier(QWidget):
                                 if w in self.catalog_workers else None)
         worker.start()
         self.update()
+
+    def load_catalog_images(self):
+        """Fetch images for the current page from genuine public HTTPS catalog URLs."""
+        if self.stage != "catalog":
+            return
+        items = self.catalog[self.options_page*4:(self.options_page+1)*4]
+        for perfume in items:
+            perfume_id = str(perfume.get("id") or "")
+            url = perfume.get("imageUrl")
+            if not perfume_id or perfume_id in self.images or perfume_id in self.image_pending or not url:
+                continue
+            self.image_pending.add(perfume_id)
+            worker = Worker(download_image, url)
+            self.image_workers.append(worker)
+            def received(blob, id_=perfume_id):
+                if blob:
+                    img = QImage.fromData(blob)
+                    if not img.isNull():
+                        self.images[id_] = QPixmap.fromImage(img)
+                self.image_pending.discard(id_)
+                self.update()
+            def finished(w=worker, id_=perfume_id):
+                self.image_pending.discard(id_)
+                if w in self.image_workers:
+                    self.image_workers.remove(w)
+            worker.succeeded.connect(received)
+            worker.finished.connect(finished)
+            worker.start()
 
     def family_options(self) -> list[str]:
         seen: list[str] = []
@@ -467,12 +531,44 @@ class Atelier(QWidget):
                     counts[value] = counts.get(value, 0) + 1
         return sorted(counts, key=lambda name: (-counts[name], name.lower()))[:18]
 
+    def catalog_empty_message(self, field: str) -> str:
+        name = "fragrance families" if field == "families" else "fragrance notes"
+        if self.catalog_state == "loading":
+            return ("جارٍ تحميل بيانات العطور من السيرفر، ويمكنكم المتابعة بدون اختيار."
+                    if self.language == "ar" else
+                    f"Loading {name} from Railway. You may continue without selecting.")
+        if self.catalog_state == "error":
+            return ("تعذّر الاتصال بسيرفر Railway. افحصوا الإنترنت وحاولوا من جديد."
+                    if self.language == "ar" else
+                    "Cannot reach Railway. Check network access and retry.")
+        if not self.catalog:
+            return ("لم يُرجع السيرفر أي عطور نشطة. تأكدوا من تفعيل العطور وأن نشر Railway يستخدم قاعدة البيانات الصحيحة."
+                    if self.language == "ar" else
+                    "Railway returned no active perfumes. Check perfume activation and the deployed database connection.")
+        return ("العطور الموجودة ما فيها هذه المعلومات بعد. أضيفوا العائلات العطرية والنوتات من لوحة الأدمن."
+                if self.language == "ar" else
+                f"The {len(self.catalog)} active perfumes do not have {name}. Add them from admin.")
+
+    def stock_notice(self) -> str:
+        total = len(self.catalog)
+        available = len(self.available_catalog)
+        if self.language == "ar":
+            return f"العطور النشطة: {total} · المتوفر: {available} · الترشيح يحتاج مخزونًا"
+        return f"Active scents: {total} · In stock: {available} · Matching requires stock"
+
     def max_budget(self) -> int:
         costs = [float(p.get("price", 0) or 0) for p in self.catalog]
         return max(250, math.ceil(max(costs or [0]) / 25) * 25)
 
     def send_recommendation(self):
         if self.busy:
+            return
+        # Do not ask the backend to generate results from unavailable inventory.
+        # The user can still explore actual catalog families and notes beforehand.
+        if self.catalog_state == "ready" and not self.available_catalog:
+            self.result = {"recommendations": []}
+            self.selected_id = ""
+            self.move("results")
             return
         v = self.values
         def call():
@@ -534,6 +630,9 @@ class Atelier(QWidget):
         self.update()
 
     def back(self):
+        if self.stage == "catalog":
+            self.move(self.catalog_return_stage)
+            return
         if self.stage == "success":
             return
         flow = self.flow()
@@ -580,11 +679,26 @@ class Atelier(QWidget):
         if self.editor:
             self.keyboard_click(action)
             return
-        if action == "begin":
+        if action == "toggle_language":
+            self.language = "ar" if self.language == "en" else "en"
+            i18n.LANG = self.language
+        elif action == "open_catalog":
+            self.catalog_return_stage = self.stage
+            self.options_page = 0
+            self.move("catalog")
+            self.load_catalog_images()
+            if self.catalog_state == "error":
+                self.fetch_catalog()
+        elif action == "begin":
             self.reset_values()
             self.move("recipient")
         elif action == "retry_catalog":
             self.fetch_catalog()
+        elif action == "discover_instead":
+            self.values["taste"] = "discover"
+            self.move("personality")
+        elif action == "adjust_budget":
+            self.move("budget")
         elif action == "back":
             self.back()
         elif action == "next":
@@ -610,20 +724,32 @@ class Atelier(QWidget):
             self.selected_id = action.split(":", 1)[1]
         elif action.startswith("edit:"):
             self.editor = action.split(":", 1)[1]
-            self.keyboard_lang, self.keyboard_symbols, self.shift = "en", False, False
+            self.original_edit_value = self.values.get(self.editor, "")
+            self.keyboard_lang = ("ar" if self.language == "ar" and self.editor in
+                                  ("name", "dislikes", "other", "message") else "en")
+            self.keyboard_symbols, self.shift = False, False
         elif action.startswith("choose:"):
             _, field, value = action.split(":", 2)
             self.choose(field, value)
         elif action in ("prev-options", "next-options"):
             self.options_page = max(0, self.options_page + (1 if action == "next-options" else -1))
+            if self.stage == "catalog":
+                self.options_page = min(self.options_page, max(0, (len(self.catalog)-1)//4))
+                self.load_catalog_images()
         self.update()
 
     def keyboard_click(self, action: str):
+        editor = self.editor
+        if not editor:
+            return
         if action == "kb:done":
+            # Done/Enter closes the keyboard; it never advances the form or exits Qt.
             self.editor = None
+            self.setFocus(Qt.OtherFocusReason)
         elif action == "kb:cancel":
-            self.values[self.editor] = self.original_edit_value
+            self.values[editor] = self.original_edit_value
             self.editor = None
+            self.setFocus(Qt.OtherFocusReason)
         elif action == "kb:back":
             self.values[self.editor] = self.values[self.editor][:-1]
         elif action == "kb:space":
@@ -690,22 +816,29 @@ class Atelier(QWidget):
 
     def keyPressEvent(self, event):
         self.last_activity = time.monotonic()
+        key = event.key()
         if self.editor:
-            if event.key() in (Qt.Key_Enter, Qt.Key_Return):
-                self.click("kb:done")
-            elif event.key() == Qt.Key_Escape:
-                self.click("kb:cancel")
-            elif event.key() == Qt.Key_Backspace:
-                self.click("kb:back")
+            if key in (Qt.Key_Enter, Qt.Key_Return):
+                self.keyboard_click("kb:done")
+            elif key == Qt.Key_Escape:
+                self.keyboard_click("kb:cancel")
+            elif key == Qt.Key_Backspace:
+                self.keyboard_click("kb:back")
             elif event.text() and event.text().isprintable():
                 self.append_key(event.text())
+            event.accept()
+            self.update()
             return
-        if event.key() == Qt.Key_Escape:
-            self.back() if self.stage != "welcome" else self.close()
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter):
-            self.click("begin" if self.stage == "welcome" else "next")
-        elif event.key() == Qt.Key_Backspace:
+        # Ignore Enter when the on-screen keyboard is closed. This avoids
+        # accidental double advances on touch/hardware input repeat events.
+        if key in (Qt.Key_Enter, Qt.Key_Return):
+            event.accept()
+            return
+        if key == Qt.Key_Escape and self.stage != "welcome":
             self.back()
+        elif key == Qt.Key_Backspace and self.stage != "welcome":
+            self.back()
+        event.accept()
 
     def hit(self, rect: QRectF, action: str, enabled: bool = True):
         if enabled and not self.busy:
@@ -731,11 +864,15 @@ class Atelier(QWidget):
         if not outline and enabled:
             p.setPen(QPen(rgba("#ffffff", 90), 1))
             p.drawLine(int(rect.x()+17), int(rect.y()+3), int(rect.right()-17), int(rect.y()+3))
-        label_text = label + ("   ↗" if arrow else "")
+        direction_icon = "←" if self.language == "ar" else "↗"
+        label_text = i18n.tr(label, self.language)
+        if arrow:
+            label_text = (direction_icon + "  " + label_text) if self.language == "ar" else (label_text + "  " + direction_icon)
+        visible_length = len(label_text)
         font_size = 12 if small else 15
-        if len(label_text) > 18:
+        if visible_length > 18:
             font_size = 11 if small else 13
-        if len(label_text) > 24:
+        if visible_length > 24:
             font_size = 10 if small else 12
         self.fit_text(p, rect.adjusted(12, 0, -12, 0), label_text,
                       font_size, fg, bold=True, align=Qt.AlignCenter)
@@ -744,23 +881,56 @@ class Atelier(QWidget):
 
     def fit_text(self, p: QPainter, rect: QRectF, value: str, size=14, color=INK,
                  *, bold=False, align=Qt.AlignLeft | Qt.AlignVCenter):
-        f = font(size, SANS, bold)
+        value = i18n.tr(str(value))
+        arabic = i18n.has_arabic(value)
+        family = AR_UI if arabic else SANS
+        f = font(size, family, bold)
+        metrics = QFontMetrics(f)
+        if arabic:
+            # Shorten the font, not the label, so Arabic UI never ends in "...".
+            while size > 10 and metrics.horizontalAdvance(value) > rect.width() - 12:
+                size -= 1
+                f = font(size, family, bold)
+                metrics = QFontMetrics(f)
+            if (int(align) & int(Qt.AlignHorizontal_Mask)) == int(Qt.AlignLeft):
+                align = (int(align) & ~int(Qt.AlignHorizontal_Mask)) | int(Qt.AlignRight)
+        else:
+            value = metrics.elidedText(value, Qt.ElideRight, max(1, int(rect.width())-8))
         p.setFont(f)
         p.setPen(color)
-        metrics = QFontMetrics(f)
-        value = metrics.elidedText(value, Qt.ElideRight, max(1, int(rect.width())-8))
         p.drawText(rect, int(align), value)
 
     def multiline(self, p: QPainter, r: QRectF, value: str, size=13, color=MUTED, *, center=False):
-        p.setFont(font(size))
+        value = i18n.tr(str(value))
+        arabic = i18n.has_arabic(value)
+        p.setFont(font(size, AR_UI if arabic else SANS))
         p.setPen(color)
-        p.drawText(r, int(Qt.TextWordWrap | (Qt.AlignHCenter if center else Qt.AlignLeft) | Qt.AlignTop), value)
+        # PyQt5 variants can expose TextFlag and Alignment as incompatible enum
+        # classes; OR their integer values, never the enum objects themselves.
+        flags = int(Qt.TextWordWrap) | int(Qt.AlignTop)
+        flags |= int(Qt.AlignHCenter if center else (Qt.AlignRight if arabic else Qt.AlignLeft))
+        p.drawText(r, flags, value)
 
     def fit_wrap(self, p: QPainter, rect: QRectF, value: str, size=14, color=INK, *, bold=False,
                  align=Qt.AlignLeft | Qt.AlignTop):
-        p.setFont(font(size, SANS, bold))
+        value = i18n.tr(str(value))
+        arabic = i18n.has_arabic(value)
+        family = AR_UI if arabic else SANS
+        if arabic and (int(align) & int(Qt.AlignHorizontal_Mask)) == int(Qt.AlignLeft):
+            align = (int(align) & ~int(Qt.AlignHorizontal_Mask)) | int(Qt.AlignRight)
+        # Let choices occupy up to two lines, reducing size before cropping.
+        flags = int(Qt.TextWordWrap) | int(align)
+        while size > 10:
+            f = font(size, family, bold)
+            bounds = QFontMetrics(f).boundingRect(
+                0, 0, max(1, int(rect.width())), 900, flags, value
+            )
+            if bounds.height() <= rect.height() - 2:
+                break
+            size -= 1
+        p.setFont(font(size, family, bold))
         p.setPen(color)
-        p.drawText(rect, int(Qt.TextWordWrap | align), value)
+        p.drawText(rect, flags, value)
 
     def option(self, p: QPainter, rect: QRectF, label: str, hint: str, glyph: str,
                action: str, selected=False):
@@ -769,15 +939,26 @@ class Atelier(QWidget):
         rect_edge = QColor("#e8d3ce") if not active else QColor("#ba7585")
         rounded(p, rect, 16, rect_fill, rect_edge, 1.5 if selected else 1)
         x, y = rect.x(), rect.y()
-        ellipse(p, x+16, y+18, 34, 34,
+        if self.language == "ar":
+            # RTL: glyph on right, text flowing right-to-left, check on left.
+            glyph_x = rect.right() - 51
+            label_rect = QRectF(x+31, y+11, rect.width()-90, 46)
+            hint_rect = QRectF(x+31, y+58, rect.width()-90, 40)
+            check_x = x + 12
+        else:
+            glyph_x = x + 16
+            label_rect = QRectF(x+58, y+12, rect.width()-88, 38)
+            hint_rect = QRectF(x+58, y+52, rect.width()-88, 34)
+            check_x = rect.right()-27
+        ellipse(p, glyph_x, y+18, 34, 34,
                 QColor("#f5dedb") if not selected else QColor("#d7a2a5"))
-        text(p, x+16, y+16, 34, 34, glyph, 18,
+        text(p, glyph_x, y+16, 34, 34, glyph, 18,
              QColor("#a85b69"), serif=True, align=Qt.AlignCenter)
-        self.fit_wrap(p, QRectF(x+58, y+12, rect.width()-88, 38), label, 13, INK, bold=True)
-        self.fit_wrap(p, QRectF(x+58, y+52, rect.width()-88, 28), hint, 10, MUTED)
+        self.fit_wrap(p, label_rect, label, 13, INK, bold=True)
+        self.fit_wrap(p, hint_rect, hint, 10, MUTED)
         if selected:
-            ellipse(p, rect.right()-27, y+12, 18, 18, QColor("#af6573"))
-            text(p, rect.right()-27, y+12, 18, 18, "✓", 11, QColor("white"), bold=True, align=Qt.AlignCenter)
+            ellipse(p, check_x, y+12, 18, 18, QColor("#af6573"))
+            text(p, check_x, y+12, 18, 18, "✓", 11, QColor("white"), bold=True, align=Qt.AlignCenter)
         self.hit(rect, action)
 
 
@@ -785,12 +966,24 @@ class Atelier(QWidget):
         text(p, rect.x(), rect.y()-25, rect.width(), 22, label, 13, QColor("#8c6664"), bold=True)
         rounded(p, rect, 13, QColor("#fffefd"), QColor("#e6cfc9"), 1)
         value = self.values.get(key, "")
-        self.fit_text(p, rect.adjusted(17, 0, -55, 0), value or placeholder,
+        entry_rect = (rect.adjusted(55, 0, -17, 0) if self.language == "ar"
+                      else rect.adjusted(17, 0, -55, 0))
+        self.fit_text(p, entry_rect, value or placeholder,
                       15, INK if value else QColor("#a79995"))
-        text(p, rect.right()-46, rect.top(), 35, rect.height(), "✎", 19,
+        pencil_x = rect.left()+11 if self.language == "ar" else rect.right()-46
+        text(p, pencil_x, rect.top(), 35, rect.height(), "✎", 19,
              ROSE, align=Qt.AlignCenter)
         self.hit(rect, "edit:"+key)
 
+
+    def language_switch(self, p: QPainter, x: float, y: float):
+        # Always visible; leave the backend selection values untouched.
+        rect = QRectF(x, y, 143, 43)
+        rounded(p, rect, 20, QColor("#fff8f6"), QColor("#ddb9bd"), 1.2)
+        current = "English" if self.language == "ar" else "العربية"
+        self.fit_text(p, rect.adjusted(8, 0, -8, 0), current, 12, DARK_ROSE,
+                      bold=True, align=Qt.AlignCenter)
+        self.hit(rect, "toggle_language")
 
     def draw_splash(self, p: QPainter, elapsed: float):
         """One task, one strong CTA. Photo cannot obscure the copy on a 1024×600 panel."""
@@ -810,6 +1003,7 @@ class Atelier(QWidget):
         p.setPen(QPen(rgba("#bb8981", 95), 1.0))
         p.drawLine(54, 121, 415, 121)
         self.draw_brand(p, 47, 36)
+        self.language_switch(p, 307, 48)
         text(p, 54, 143, 398, 26, "THE GIFT OF A FEELING", 12,
              QColor("#ac6a64"), bold=True, tracking=2.2)
         fade = eased_out_cubic(min(1, elapsed / 1.1))
@@ -824,26 +1018,24 @@ class Atelier(QWidget):
                        "Answer a few thoughtful questions and discover a fragrance made meaningful for someone special.",
                        15, QColor("#775d5b"))
         # The main touch target stays active even if inventory is empty or offline.
-        self.button(p, QRectF(54, 431, 358, 66), "START GIFT EXPERIENCE", "begin", arrow=True)
-        text(p, 58, 510, 352, 23, "PERSONAL  ·  ELEGANT  ·  YOURS", 10,
-             QColor("#a77c72"), bold=True, tracking=1.0)
+        self.button(p, QRectF(54, 422, 358, 59), "START GIFT EXPERIENCE", "begin", arrow=True)
+        self.button(p, QRectF(54, 488, 358, 49), "BROWSE THE COLLECTION", "open_catalog", outline=True)
         # Catalog status is informative and independent of the gift flow.
         if self.catalog_state == "loading":
             status = "Checking live perfume collection…"
-        elif self.catalog_state == "ready" and self.catalog:
-            status = f"Live collection · {len(self.catalog)} available perfumes"
         elif self.catalog_state == "ready":
-            status = "No perfumes in stock right now"
+            catalog_size, stock = len(self.catalog), len(self.available_catalog)
+            if self.language == "ar":
+                status = f"العطور المسجّلة: {catalog_size} · المتوفر: {stock}"
+            else:
+                status = f"Catalog: {catalog_size} · In stock: {stock}"
         else:
-            status = "Collection connection unavailable"
-        self.fit_text(p, QRectF(57, 553, 268, 25), status, 11, QColor("#856f6c"))
-        if self.catalog_state in ("error", "ready") and not self.catalog:
-            self.button(p, QRectF(329, 548, 98, 32), "RETRY", "retry_catalog", outline=True, small=True)
-        # Photo detail is unobtrusive and unobscured.
-        p.setPen(QPen(rgba("#fff8ef", 160), 1))
-        p.drawLine(936, 60, 936, 107)
-        text(p, 773, 112, 166, 26, "PERFUMIA", 12, QColor("#fff8f2"),
-             bold=True, align=Qt.AlignRight | Qt.AlignVCenter, tracking=2.0)
+            status = "Could not connect to Railway"
+        self.fit_text(p, QRectF(57, 549, 325, 27), status, 11, QColor("#856f6c"))
+        if self.catalog_state in ("error", "ready") and not self.available_catalog:
+            self.button(p, QRectF(348, 550, 83, 31), "RETRY", "retry_catalog", outline=True, small=True)
+        # Removed redundant floating PERFUMIA lettering on the gift lid.
+        # Keep only the official logo at top-left and the bottle's own branding.
 
     def draw_frame(self, p: QPainter):
         # Left: photo-led editorial artwork. Right: one focused, comfortably spaced touch task.
@@ -857,8 +1049,10 @@ class Atelier(QWidget):
         self.draw_brand(p, 28, 29, pale=True)
         code, first, second, description = STAGES[self.stage]
         text(p, 38, 430, 299, 26, code, 11, QColor("#ffdcce"), bold=True, tracking=2.0)
-        text(p, 35, 461, 340, 58, first, 29, QColor("#fff6ed"), serif=True)
-        text(p, 35, 502, 335, 58, second, 31, QColor("#fff6ed"), serif=True)
+        text(p, 35, 459, 323, 54, first, 27 if self.language == "ar" else 29,
+             QColor("#fff6ed"), serif=True, bold=self.language == "ar")
+        text(p, 35, 510, 323, 54, second, 27 if self.language == "ar" else 31,
+             QColor("#fff6ed"), serif=True, bold=self.language == "ar")
         # Clean right-side content area, no excessive panels or bottom navigation.
         bg = QLinearGradient(376, 0, 1000, 600)
         bg.setColorAt(0, QColor("#fffaf7"))
@@ -869,28 +1063,36 @@ class Atelier(QWidget):
         flow = self.flow()
         position = flow.index(self.stage) if self.stage in flow else 0
         text(p, 413, 33, 260, 25, "A PERSONAL PERFUME JOURNEY", 10, QColor("#9c706b"), bold=True, tracking=1.3)
-        text(p, 765, 33, 202, 25, f"STEP  {position+1:02d}  /  {len(flow):02d}", 11, QColor("#956964"), align=Qt.AlignRight | Qt.AlignVCenter, tracking=1.2)
+        progress_label = ("COLLECTION" if self.stage == "catalog" else
+                          f"STEP  {position+1:02d}  /  {len(flow):02d}")
+        text(p, 649, 33, 155, 25, progress_label, 10, QColor("#956964"), align=Qt.AlignRight | Qt.AlignVCenter, tracking=1.0)
+        self.language_switch(p, 819, 24)
         # Progress line highlights every completed step.
         rounded(p, QRectF(414, 82, 547, 4), 2, QColor("#efdeda"))
-        rounded(p, QRectF(414, 82, 547 * (position+1) / len(flow), 4), 2, QColor("#b76b79"))
+        filled = 547 if self.stage == "catalog" else 547 * (position + 1) / len(flow)
+        progress_x = 414 + 547 - filled if self.language == "ar" else 414
+        rounded(p, QRectF(progress_x, 82, filled, 4), 2, QColor("#b76b79"))
         title = {
-            "recipient": "Who is this gift for?", "occasion": "What's the occasion?",
-            "budget": "Choose your budget.", "taste": "Do you know their taste?",
-            "families": "Which scents do they love?", "notes": "Any favorite fragrance notes?",
-            "personality": "How would you describe them?", "style": "What's their personal style?",
+            "catalog": "Explore our fragrances",
+            "recipient": "Who is this gift for?", "occasion": "What are we celebrating?",
+            "budget": "Choose your budget.", "taste": "Do you know their fragrance taste?",
+            "families": "Which scents do they enjoy?", "notes": "Which fragrance notes do they enjoy?",
+            "personality": "Describe their personality.", "style": "How would you describe their style?",
             "details": "A little more about them.", "results": "Their fragrance edit.",
             "checkout": "Let's make it yours.", "message": "Make the gift personal.",
             "success": "Beautifully saved."
         }[self.stage]
-        text(p, 410, 131, 563, 46, title, 28, QColor("#522d2c"), serif=True)
+        text(p, 410, 131, 563, 46, title, 25 if len(title) > 29 else 28,
+             QColor("#522d2c"), serif=True)
         helper = {
+            "catalog": "Real perfumes from our collection. Stock status is shown on each card.",
             "recipient": "Start with a name. Their age is optional.",
             "occasion": "Select a moment, or skip if there's no special occasion.",
             "budget": "A comfortable maximum for the perfume itself.",
             "taste": "Two paths, one beautifully personal gift.",
-            "families": "Choose any fragrance families they already enjoy.",
-            "notes": "Select any notes they enjoy from our live collection.",
-            "personality": "A thoughtful clue, not a guess about their fragrance taste.",
+            "families": "Choose fragrance families they enjoy from our live collection.",
+            "notes": "Choose any notes you know they enjoy. Optional.",
+            "personality": "Optional · A thoughtful clue, not a known scent preference.",
             "style": "This detail helps us personalize the recommendations.",
             "details": "Optional touches help shape the perfect suggestion.",
             "results": "Up to three real suggestions from the live collection.",
@@ -900,7 +1102,7 @@ class Atelier(QWidget):
         }[self.stage]
         self.multiline(p, QRectF(413, 188, 550, 44), helper, 13, MUTED)
         if self.stage != "success":
-            self.button(p, QRectF(413, 519, 138, 53), "←  BACK", "back", outline=True, small=True)
+            self.button(p, QRectF(413, 519, 138, 53), "BACK", "back", outline=True, small=True)
 
 
     def step_button(self, p: QPainter, caption="CONTINUE", enabled=True):
@@ -910,46 +1112,141 @@ class Atelier(QWidget):
     def draw_choice_grid(self, p: QPainter, field: str, values):
         for idx, (value, label, hint, glyph) in enumerate(values):
             row, col = divmod(idx, 2)
+            if self.language == "ar":
+                col = 1 - col
             rect = QRectF(414+col*278, 270+row*112, 264, 102)
             self.option(p, rect, label, hint, glyph, f"choose:{field}:{value}", self.values[field] == value)
 
 
     def draw_dynamic_options(self, p: QPainter, field: str, choices: list[str]):
+        """Families and notes from ALL active perfumes; no fabricated matches."""
+        if choices and self.catalog_state == "ready" and not self.available_catalog:
+            self.fit_wrap(p, QRectF(417, 230, 538, 25), self.stock_notice(),
+                          10, DARK_ROSE)
         if not choices:
-            message = ("The catalog is loading. You can continue, or refresh the collection."
-                       if self.catalog_state == "loading" else
-                       "No fragrance options are available right now. Continue without selecting, or try refreshing.")
-            self.multiline(p, QRectF(416, 280, 525, 82), message, 15)
-            if self.catalog_state != "loading":
-                self.button(p, QRectF(419, 366, 235, 50), "REFRESH COLLECTION", "retry_catalog", outline=True, small=True)
-        total_pages = max(1, math.ceil(len(choices)/9))
+            rounded(p, QRectF(415, 259, 548, 149), 18, QColor("#fffdfb"), QColor("#e7d1ce"))
+            self.fit_text(p, QRectF(432, 272, 508, 22),
+                          "LIVE COLLECTION" if self.catalog_state == "ready" else "CATALOG CONNECTION",
+                          12, ROSE, bold=True)
+            self.multiline(p, QRectF(432, 307, 510, 94), self.catalog_empty_message(field), 14, INK)
+            self.button(p, QRectF(415, 438, 259, 53), "RETRY LIVE CATALOG", "retry_catalog", outline=True, small=True)
+            if self.values.get("taste") == "know":
+                self.button(p, QRectF(690, 438, 273, 53), "HELP ME DISCOVER", "discover_instead", outline=True, small=True)
+            self.step_button(p, "CONTINUE · OPTIONAL")
+            return
+
+        total_pages = max(1, math.ceil(len(choices) / 4))
         self.options_page = min(self.options_page, total_pages - 1)
-        subset = choices[self.options_page*9:(self.options_page+1)*9]
+        subset = choices[self.options_page*4:(self.options_page+1)*4]
         selected = self.families if field == "families" else self.notes
         for i, value in enumerate(subset):
-            row, col = divmod(i, 3)
-            rect = QRectF(414+col*188, 271+row*69, 176, 56)
+            row, col = divmod(i, 2)
+            if self.language == "ar":
+                col = 1 - col
+            rect = QRectF(414 + col*281, 254 + row*105, 267, 94)
             is_chosen = value in selected
             rounded(p, rect, 13, QColor("#f6e2e4") if is_chosen else QColor("#fffdf9"),
                     QColor("#b87584") if is_chosen else QColor("#e8d5d1"), 1.2)
-            self.fit_text(p, rect.adjusted(13, 0, -29, 0), value, 13, INK, bold=is_chosen)
-            text(p, rect.right()-25, rect.y(), 20, rect.height(), "✓" if is_chosen else "+",
+            label = str(value)
+            # Two lines for long fragrance names; no single-line ellipsis.
+            # Use smaller text only for extremely long backend values.
+            label_size = 12 if len(label) > 35 else 13
+            label_rect = (QRectF(rect.x()+43, rect.y()+15, rect.width()-54, 68)
+                          if self.language == "ar" else
+                          QRectF(rect.x()+14, rect.y()+15, rect.width()-54, 68))
+            self.fit_wrap(p, label_rect, label, label_size, INK, bold=is_chosen)
+            icon_x = rect.x()+5 if self.language == "ar" else rect.right()-35
+            text(p, icon_x, rect.y(), 29, rect.height(), "✓" if is_chosen else "+",
                  17, ROSE, align=Qt.AlignCenter)
             self.hit(rect, f"choose:{field}:{value}")
-        text(p, 417, 480, 276, 26, f"{len(selected)} selected · page {self.options_page+1}/{total_pages}", 11, MUTED)
+        text(p, 417, 470, 280, 26, f"{len(selected)} selected   ·   page {self.options_page+1} / {total_pages}", 11, MUTED)
         if self.options_page > 0:
-            self.button(p, QRectF(732, 469, 92, 40), "PREV", "prev-options", outline=True, small=True)
+            self.button(p, QRectF(755, 462, 85, 43), "PREV", "prev-options", outline=True, small=True)
         if self.options_page + 1 < total_pages:
-            self.button(p, QRectF(839, 469, 114, 40), "MORE", "next-options", outline=True, small=True)
-        self.step_button(p)
+            self.button(p, QRectF(850, 462, 109, 43), "MORE", "next-options", outline=True, small=True)
+        self.step_button(p, "CONTINUE · OPTIONAL")
 
+
+    def draw_catalog(self, p: QPainter):
+        """Read-only catalog: all active products, no fake availability or orders."""
+        if self.catalog_state == "loading":
+            self.multiline(p, QRectF(420, 287, 530, 76),
+                           "Loading perfumes from the published PERFUMIA API…", 17, INK)
+            return
+        if self.catalog_state == "error":
+            self.multiline(p, QRectF(420, 276, 530, 111),
+                           "Cannot load perfumes. Check the Railway connection and retry.", 15, DARK_ROSE)
+            self.button(p, QRectF(655, 443, 295, 51), "RETRY LIVE CATALOG", "retry_catalog", outline=True)
+            return
+        if not self.catalog:
+            self.multiline(p, QRectF(418, 267, 530, 110),
+                           "The published API returned no active perfumes. Check the Railway deployment and its database.", 15, DARK_ROSE)
+            self.button(p, QRectF(650, 440, 300, 51), "RETRY LIVE CATALOG", "retry_catalog", outline=True)
+            return
+        page_size = 4
+        pages = max(1, math.ceil(len(self.catalog) / page_size))
+        self.options_page = min(self.options_page, pages - 1)
+        items = self.catalog[self.options_page*page_size:(self.options_page+1)*page_size]
+        for i, perfume in enumerate(items):
+            row, col = divmod(i, 2)
+            if self.language == "ar":
+                col = 1-col
+            rect = QRectF(414+col*279, 250+row*118, 266, 107)
+            # Do not override an explicit out-of-stock response from Railway.
+            available = perfume.get("inStock") is True
+            if perfume.get("inStock") is None:
+                try:
+                    available = float(perfume.get("availableStock") or 0) > 0
+                except (ValueError, TypeError):
+                    available = False
+            rounded(p, rect, 16, QColor("#fffefa"), QColor("#ead4d0"), 1.2)
+            pic = QRectF(rect.x()+7, rect.y()+8, 80, 91)
+            rounded(p, pic, 10, QColor("#f4e8e4"))
+            image = self.images.get(str(perfume.get("id") or ""))
+            if image:
+                scaled = image.scaled(78, 86, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                p.drawPixmap(int(pic.center().x() - scaled.width()/2),
+                             int(pic.center().y() - scaled.height()/2), scaled)
+            else:
+                self.draw_bottle(p, pic.center().x(), pic.center().y()+2, .15, 0, .87)
+            x = rect.x()+96
+            name = str(perfume.get("name") or "—")
+            self.fit_wrap(p, QRectF(x, rect.y()+8, 162, 39), name, 13, INK, bold=True)
+            fam = str(perfume.get("fragranceFamily") or "")
+            self.fit_text(p, QRectF(x, rect.y()+46, 162, 19), fam, 10, MUTED)
+            try:
+                price = f"${float(perfume.get('price')):.2f}"
+            except (TypeError, ValueError):
+                price = "—"
+            self.fit_text(p, QRectF(x, rect.y()+64, 160, 18), price, 12, DARK_ROSE, bold=True)
+            state = ("IN STOCK" if available else "OUT OF STOCK")
+            self.fit_text(p, QRectF(x, rect.y()+84, 160, 16), state, 10,
+                          QColor("#408269") if available else QColor("#aa6573"), bold=True)
+        self.fit_text(p, QRectF(415, 469, 250, 33),
+                      f"{len(self.catalog)} perfumes  ·  {len(self.available_catalog)} in stock", 11, MUTED)
+        if self.options_page > 0:
+            self.button(p, QRectF(699, 469, 112, 39), "PREV", "prev-options", outline=True, small=True)
+        if self.options_page + 1 < pages:
+            self.button(p, QRectF(828, 469, 132, 39), "MORE", "next-options", outline=True, small=True)
 
     def draw_results(self, p: QPainter):
         items = (self.result or {}).get("recommendations", [])[:3]
         if not items:
-            self.multiline(p, QRectF(416, 303, 529, 79),
-                           "No matching perfumes are in stock within this budget. Try adjusting the amount or fragrance clues.", 16)
-            self.button(p, QRectF(690, 519, 277, 53), "REFINE PREFERENCES", "back", outline=True)
+            if self.catalog_state == "ready" and not self.catalog:
+                message = ("السيرفر لم يُرجع عطورًا نشطة. تأكدوا من ربط Railway بقاعدة البيانات الصحيحة وتفعيل العطور."
+                           if self.language == "ar" else
+                           "Railway returned no active perfume records. Check deployed database and active flags.")
+            elif self.catalog_state == "ready" and not self.available_catalog:
+                message = (f"يوجد {len(self.catalog)} عطور نشطة، لكن مخزون البنات صفر. أضيفوا الكميات من لوحة الأدمن أولًا."
+                           if self.language == "ar" else
+                           f"{len(self.catalog)} active perfumes found, but none have stock in bins. Restock in admin first.")
+            else:
+                message = ("لا توجد عطور متاحة ضمن الميزانية الحالية. جرّبوا زيادة الميزانية أو تعديل الاختيارات."
+                           if self.language == "ar" else
+                           "No in-stock perfumes match your budget or preferences. Try adjusting them.")
+            self.multiline(p, QRectF(416, 303, 529, 105), message, 16)
+            self.button(p, QRectF(417, 436, 358, 50), "BROWSE THE COLLECTION", "open_catalog", outline=True)
+            self.button(p, QRectF(702, 519, 265, 53), "CHANGE BUDGET", "adjust_budget", outline=True)
             return
         for i, item in enumerate(items):
             perfume = item.get("perfume") or {}
@@ -970,7 +1267,9 @@ class Atelier(QWidget):
             self.fit_text(p, QRectF(x, rect.y()+7, 290, 17),
                           str(perfume.get("brand") or "PERFUMIA").upper() + "  ·  " + str(perfume.get("fragranceFamily") or ""), 10, GOLD)
             self.fit_text(p, QRectF(x, rect.y()+25, 310, 23), str(perfume.get("name") or "Perfume"), 17, INK, bold=True)
-            self.fit_text(p, QRectF(x, rect.y()+52, 320, 16), str(item.get("reason") or "Selected for you"), 10, MUTED)
+            reason = ("اختير وفق تفضيلاتك" if self.language == "ar" else
+                      str(item.get("reason") or "Selected for you"))
+            self.fit_text(p, QRectF(x, rect.y()+52, 320, 16), reason, 10, MUTED)
             try:
                 cost = f"${float(perfume.get('price')):.2f}"
             except (TypeError, ValueError):
@@ -986,7 +1285,9 @@ class Atelier(QWidget):
     def draw_stage(self, p: QPainter):
         self.draw_frame(p)
         v = self.values
-        if self.stage == "recipient":
+        if self.stage == "catalog":
+            self.draw_catalog(p)
+        elif self.stage == "recipient":
             self.field(p, QRectF(415, 307, 548, 59), "RECIPIENT NAME  *", "name", "Tap to enter the name")
             self.field(p, QRectF(415, 414, 548, 59), "AGE (OPTIONAL)", "age", "You can leave this blank")
             self.step_button(p)
@@ -1072,7 +1373,7 @@ class Atelier(QWidget):
         preview = self.values[self.editor]
         self.fit_text(p, QRectF(143, 128, 713, 50), preview or "Tap the keys below...", 19,
                       INK if preview else MUTED)
-        if self.editor == "age":
+        if self.editor == "age" or self.editor == "phone":
             rows = ["1234567890"]
         elif self.keyboard_symbols:
             rows = ["1234567890", "@.-_/:;!?+", "#$%&*()'\"="]
@@ -1119,34 +1420,94 @@ class Atelier(QWidget):
 
 
     def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
-        p.setRenderHint(QPainter.TextAntialiasing, True)
-        p.setRenderHint(QPainter.SmoothPixmapTransform, True)
-        p.scale(self.width() / 1000, self.height() / 600)
-        self.hitboxes = []
-        elapsed = time.monotonic() - self.since
-        self.background(p, elapsed)
-        if self.stage == "welcome":
-            self.draw_splash(p, elapsed)
-        else:
-            self.draw_stage(p)
-        self.footer(p)
-        if self.editor:
-            self.draw_keyboard(p)
-            # only keyboard buttons are interactive when editing
-            self.hitboxes = [(r, a) for r, a in self.hitboxes if a.startswith("kb:")]
-        if self.busy:
-            self.draw_busy(p)
+        """Do not leak active QPainter instances when a UI exception occurs.
+
+        On Qt some uncaught paint exceptions would otherwise leave a blank panel
+        and print thousands of QPainter::begin errors on every animation frame.
+        """
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.setRenderHint(QPainter.TextAntialiasing, True)
+            painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            painter.scale(self.width() / 1000, self.height() / 600)
             self.hitboxes = []
-        if time.monotonic() < self.notice_until:
-            rounded(p, QRectF(313, 532, 375, 31), 15, QColor("#492f3b"))
-            self.fit_text(p, QRectF(325, 532, 351, 31), self.notice, 11,
-                          QColor("white"), bold=True, align=Qt.AlignCenter)
-        p.end()
+            i18n.LANG = self.language
+            if self._paint_failure:
+                self.draw_render_error(painter)
+                return
+            elapsed = time.monotonic() - self.since
+            self.background(painter, elapsed)
+            if self.stage == "welcome":
+                self.draw_splash(painter, elapsed)
+            else:
+                self.draw_stage(painter)
+            self.footer(painter)
+            if self.editor:
+                self.draw_keyboard(painter)
+                self.hitboxes = [(r, a) for r, a in self.hitboxes if a.startswith("kb:")]
+            if self.busy:
+                self.draw_busy(painter)
+                self.hitboxes = []
+            if time.monotonic() < self.notice_until:
+                rounded(painter, QRectF(313, 532, 375, 31), 15, QColor("#492f3b"))
+                self.fit_text(painter, QRectF(325, 532, 351, 31), self.notice, 11,
+                              QColor("white"), bold=True, align=Qt.AlignCenter)
+        except Exception:
+            detail = traceback.format_exc()
+            self._paint_failure = detail.splitlines()[-1][:200]
+            self.hitboxes = []
+            self.frame.stop()  # Stop repeated failing redraws.
+            if _CRASH_STREAM is not None:
+                _CRASH_STREAM.write("\n=== PERFUMIA painting error ===\n" + detail + "\n")
+            print(detail, file=sys.stderr)
+            try:
+                self.draw_render_error(painter)
+            except Exception:
+                pass
+        finally:
+            if painter.isActive():
+                painter.end()
+
+    def draw_render_error(self, p: QPainter):
+        p.fillRect(QRectF(0, 0, 1000, 600), QColor("#fff8f4"))
+        rounded(p, QRectF(165, 130, 670, 330), 25, QColor("#f9edef"), QColor("#dfc0c4"))
+        text(p, 200, 174, 600, 72,
+             "تعذّر عرض هذه الشاشة" if self.language == "ar" else "A display error occurred",
+             27, DARK_ROSE, bold=True, align=Qt.AlignCenter)
+        text(p, 210, 255, 580, 58,
+             "يرجى إعادة تشغيل PERFUMIA. الخطأ محفوظ في سجل التطبيق."
+             if self.language == "ar" else "Please restart PERFUMIA. Details were saved in the error log.",
+             17, INK, align=Qt.AlignCenter)
+        self.fit_text(p, QRectF(195, 360, 610, 50), self._paint_failure, 12,
+                      MUTED, align=Qt.AlignCenter)
+
+
+_CRASH_STREAM = None
+
+
+def install_crash_logging():
+    global _CRASH_STREAM
+    logdir = Path.home() / ".local" / "state" / "perfumia-kiosk"
+    logdir.mkdir(parents=True, exist_ok=True)
+    _CRASH_STREAM = (logdir / "errors.log").open("a", encoding="utf-8", buffering=1)
+    try:
+        faulthandler.enable(file=_CRASH_STREAM, all_threads=True)
+    except Exception:
+        pass
+
+    def log_unhandled(exc_type, exc, tb):
+        # PyQt can abort the whole GUI for an uncaught Python slot exception.
+        # Replace the default hook so the session stays alive and log context.
+        _CRASH_STREAM.write("\n=== PERFUMIA exception " + time.strftime("%Y-%m-%d %H:%M:%S") + " ===\n")
+        traceback.print_exception(exc_type, exc, tb, file=_CRASH_STREAM)
+        traceback.print_exception(exc_type, exc, tb)
+
+    sys.excepthook = log_unhandled
 
 
 def main() -> int:
+    install_crash_logging()
     parser = argparse.ArgumentParser(description="PERFUMIA touch kiosk · live Railway API")
     parser.add_argument("--windowed", action="store_true", help="Run in a resizable window")
     args = parser.parse_args()
@@ -1155,6 +1516,7 @@ def main() -> int:
     application.setApplicationName("PERFUMIA")
     application.setOrganizationName("PERFUMIA")
     screen = Atelier(windowed=args.windowed)
+    screen.setFocusPolicy(Qt.StrongFocus)
     screen.show() if args.windowed else screen.showFullScreen()
     return application.exec_()
 
