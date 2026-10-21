@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'api.dart';
+import 'workspace.dart';
+import 'gift_experience.dart';
+import 'gift_finder.dart';
+import 'account_security.dart';
 
-const rose = Color(0xFFB97580);
-const blush = Color(0xFFE8C6C9);
-const softBlush = Color(0xFFF5E8E6);
-const cream = Color(0xFFFBF7F3);
-const sand = Color(0xFFF1E4E1);
-const ink = Color(0xFF282027);
+const rose = Color(0xFFB96061);
+const blush = Color(0xFFEBCBC6);
+const softBlush = Color(0xFFF8EAE6);
+const cream = Color(0xFFFFFAF8);
+const sand = Color(0xFFF6EDE8);
+const ink = Color(0xFF332128);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep the saved secure session across app restarts, like the website.
   runApp(const PerfumiaApp());
 }
 
@@ -39,18 +45,18 @@ class _PerfumiaAppState extends State<PerfumiaApp> {
     if (!mounted) return;
     setState(() {
       dark = prefs.getBool('dark') ?? false;
-      arabic = prefs.getBool('arabic') ?? false;
+      arabic = false;
     });
   }
 
   Future<void> changeSettings({bool? theme, bool? lang}) async {
     setState(() {
       dark = theme ?? dark;
-      arabic = lang ?? arabic;
+      arabic = false;
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('dark', dark);
-    await prefs.setBool('arabic', arabic);
+    await prefs.remove('arabic');
   }
 
   @override
@@ -74,14 +80,14 @@ ThemeData _theme(Brightness brightness) {
   final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
-    scaffoldBackgroundColor: isDark ? const Color(0xFF221D20) : cream,
+    scaffoldBackgroundColor: isDark ? const Color(0xFF251C20) : cream,
     colorScheme: ColorScheme.fromSeed(seedColor: rose, brightness: brightness),
   );
   return base.copyWith(
     textTheme: GoogleFonts.dmSansTextTheme(base.textTheme),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: isDark ? const Color(0xFF342B30) : Colors.white,
+      color: isDark ? const Color(0xFF38272E) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -104,7 +110,7 @@ ThemeData _theme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: ink,
+        backgroundColor: const Color(0xFF8F3E4D),
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -134,9 +140,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = widget.arabic
-        ? ['الرئيسية', 'العطور', 'اكتشفي', 'حسابي']
-        : ['Home', 'Explore', 'Discover', 'Profile'];
+    const labels = ['Home', 'Explore', 'Discover', 'Profile'];
     const icons = [
       Icons.home_rounded,
       Icons.grid_view_rounded,
@@ -177,8 +181,8 @@ class _MainShellState extends State<MainShell> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2F252B) : const Color(0xFFFFF9F8),
-            border: Border(top: BorderSide(color: rose.withValues(alpha: .16))),
+            color: isDark ? const Color(0xFF332329) : const Color(0xFFFFF7F3),
+            border: Border(top: BorderSide(color: const Color(0xFFEAD9D5))),
           ),
           child: Row(
             children: List.generate(4, (i) {
@@ -204,8 +208,8 @@ class _MainShellState extends State<MainShell> {
                             active ? icons[i] : outlines[i],
                             size: 22,
                             color: active
-                                ? const Color(0xFF713E50)
-                                : (isDark ? Colors.white70 : const Color(0xFF8A7B80)),
+                                ? const Color(0xFF8F3E4D)
+                                : (isDark ? Colors.white70 : const Color(0xFF887579)),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -216,7 +220,7 @@ class _MainShellState extends State<MainShell> {
                             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                             color: active
                                 ? (isDark ? blush : ink)
-                                : (isDark ? Colors.white70 : const Color(0xFF82777A)),
+                                : (isDark ? Colors.white70 : const Color(0xFF887579)),
                           ),
                         ),
                       ],
@@ -285,488 +289,220 @@ class BrandHeader extends StatelessWidget {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({
-    super.key,
-    required this.onExplore,
-    required this.onDiscover,
-    required this.onProfile,
-  });
-
+  const HomePage({super.key, required this.onExplore, required this.onDiscover, required this.onProfile});
   final VoidCallback onExplore;
   final VoidCallback onDiscover;
   final VoidCallback onProfile;
-
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   late Future<List<dynamic>> perfumesFuture;
-
   @override
   void initState() {
     super.initState();
     perfumesFuture = PerfumiaApi.instance.perfumes();
   }
-
-  void retry() {
-    setState(() {
-      perfumesFuture = PerfumiaApi.instance.perfumes();
-    });
-  }
+  void retry() => setState(() => perfumesFuture = PerfumiaApi.instance.perfumes());
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final headline = dark ? Colors.white : ink;
-
-    return LayoutBuilder(
-      builder: (context, box) {
-        final narrow = box.maxWidth < 350;
-        return ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 26),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PERFUMIA',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 27,
-                            letterSpacing: 1.3,
-                            fontWeight: FontWeight.w700,
-                            color: headline,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'A FRAGRANCE ATELIER',
-                          style: TextStyle(
-                            fontSize: 9,
-                            letterSpacing: 2.5,
-                            fontWeight: FontWeight.w600,
-                            color: rose,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: rose.withValues(alpha: .30)),
-                    ),
-                    child: IconButton(
-                      onPressed: widget.onProfile,
-                      icon: const Icon(Icons.person_outline_rounded, color: rose, size: 20),
-                    ),
-                  ),
-                ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : ink;
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 28),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 13, 22, 13),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('PERFUMIA', style: GoogleFonts.playfairDisplay(
+                fontSize: 25, fontWeight: FontWeight.w700, letterSpacing: 1.5,
+                height: 1.05, color: titleColor)),
+              const SizedBox(height: 5),
+              const Text('THE ART OF PERFUME', style: TextStyle(
+                fontSize: 9, letterSpacing: 2.1, color: rose, fontWeight: FontWeight.w700)),
+            ])),
+            Material(
+              color: isDark ? const Color(0xFF443036) : Colors.white,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'My account', onPressed: widget.onProfile,
+                icon: const Icon(Icons.person_outline_rounded, color: rose, size: 22)),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            height: 222,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4DCD4),
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Stack(children: [
+              Positioned.fill(child: Image.asset(
+                'assets/images/floral.webp',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.65, 0.25),
+                errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFF4DCD4)),
+              )),
+              const Positioned.fill(child: DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(
+                  begin: Alignment.centerLeft, end: Alignment.centerRight,
+                  colors: [Color(0xFFFFF1EC), Color(0xFFF4DCD4), Color(0xEEF4DCD4), Color(0x44F4DCD4)],
+                  stops: [0, .38, .62, 1],
+                )),
+              )),
+              Positioned(left: 19, top: 19, right: 92, bottom: 17,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('YOUR SIGNATURE SCENT', style: TextStyle(
+                    color: Color(0xFFB46C62), fontSize: 9, letterSpacing: 1.55, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 9),
+                  Text('A scent as\nunique as you.', style: GoogleFonts.playfairDisplay(
+                    fontSize: 29, height: 1.04, fontWeight: FontWeight.w700, color: ink)),
+                  const SizedBox(height: 7),
+                  const Text('A little luxury, made personal.', style: TextStyle(
+                    color: Color(0xFF79676C), fontSize: 10.5)),
+                  const Spacer(),
+                  SizedBox(height: 39, child: FilledButton.icon(
+                    onPressed: widget.onDiscover,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ink, shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 0)),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                    label: const Text('Discover yours', style: TextStyle(fontSize: 11.5,
+                      fontWeight: FontWeight.w700)),
+                  )),
+                ]),
               ),
+              Positioned(top: 15, right: 15,
+                child: Container(width: 29, height: 29,
+                  decoration: const BoxDecoration(color: Color(0xECFFFFFF), shape: BoxShape.circle),
+                  child: const Icon(Icons.auto_awesome_rounded, color: rose, size: 16))),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Expanded(child: _HomeShortcut(icon: Icons.auto_awesome_rounded,
+              title: 'Find my scent', subtitle: 'Personalized for you', onTap: widget.onDiscover)),
+            const SizedBox(width: 9),
+            Expanded(child: _HomeShortcut(icon: Icons.local_florist_outlined,
+              title: 'Explore', subtitle: 'Shop the collection', onTap: widget.onExplore)),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(21, 0, 15, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('CURATED FOR YOU', style: TextStyle(
+                color: rose, fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('The fragrance edit', style: GoogleFonts.playfairDisplay(
+                fontSize: 24, height: 1.15, color: titleColor, fontWeight: FontWeight.w600)),
+            ])),
+            TextButton(onPressed: widget.onExplore,
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('View all', style: TextStyle(fontSize: 11)),
+                SizedBox(width: 3), Icon(Icons.arrow_forward_rounded, size: 15),
+              ])),
+          ]),
+        ),
+        FutureBuilder<List<dynamic>>(
+          future: perfumesFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SizedBox(height: 150,
+                child: Center(child: CircularProgressIndicator(color: rose)));
+            }
+            if (snapshot.hasError) {
+              return _QuietCollectionState(message: 'Perfumes could not load right now.',
+                button: 'Retry', onTap: retry);
+            }
+            final perfumes = (snapshot.data ?? [])
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .take(8).toList();
+            if (perfumes.isEmpty) {
+              return _QuietCollectionState(message: 'Our collection is being prepared.',
+                button: 'Explore', onTap: widget.onExplore);
+            }
+            return SizedBox(height: 207, child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              physics: const BouncingScrollPhysics(),
+              scrollDirection: Axis.horizontal,
+              itemCount: perfumes.length,
+              itemBuilder: (context, index) => SizedBox(width: 158,
+                child: PerfumeCard(item: perfumes[index])),
+            ));
+          },
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            color: isDark ? const Color(0xFF443036) : const Color(0xFFF6EDE8),
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(borderRadius: BorderRadius.circular(20),
+              onTap: widget.onProfile,
+              child: Padding(padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  const Icon(Icons.favorite_border_rounded, color: rose),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Your PERFUMIA story', style: GoogleFonts.playfairDisplay(
+                      fontSize: 18, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    const Text('Your account, preferences and more', style: TextStyle(fontSize: 11)),
+                  ])),
+                  const Icon(Icons.arrow_forward_rounded, color: rose, size: 19),
+                ])),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(30),
-                  color: dark ? const Color(0xFF342C31) : const Color(0xFFF4E1DF),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(30),
-                        child: Image.asset(
-                          'assets/images/floral.webp',
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(.55, .22),
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(30),
-                          gradient: const LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              Color(0xFFF6E2DF),
-                              Color(0xF0F6E2DF),
-                              Color(0x99F6E2DF),
-                              Color(0x00F6E2DF),
-                            ],
-                            stops: [0, .38, .68, 1],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'THE SCENT STORY',
-                            style: TextStyle(
-                              fontSize: 9,
-                              letterSpacing: 2.1,
-                              fontWeight: FontWeight.w700,
-                              color: rose,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: narrow ? 180 : 200,
-                            child: Text(
-                              'Wear a story they will remember.',
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: narrow ? 28 : 31,
-                                height: 1.07,
-                                fontWeight: FontWeight.w700,
-                                color: ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: narrow ? 170 : 190,
-                            child: Text(
-                              'Curated perfumes, quiet luxury, and a little rose-tinted magic.',
-                              style: TextStyle(
-                                height: 1.42,
-                                fontSize: 11.5,
-                                color: dark ? Colors.white70 : const Color(0xFF6E555B),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
-                              SizedBox(
-                                height: 42,
-                                child: FilledButton.icon(
-                                  onPressed: widget.onDiscover,
-                                  iconAlignment: IconAlignment.end,
-                                  icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                                  label: const Text(
-                                    'Find my scent',
-                                    style: TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                height: 42,
-                                width: 42,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: .78),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: IconButton(
-                                  onPressed: widget.onExplore,
-                                  icon: const Icon(Icons.favorite_border_rounded, color: rose, size: 19),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 116),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      right: 14,
-                      top: 14,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .88),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.auto_awesome_rounded, color: rose, size: 18),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _EditorialAction(
-                      icon: Icons.auto_awesome_rounded,
-                      heading: 'Scent quiz',
-                      caption: 'A personal match',
-                      onTap: widget.onDiscover,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _EditorialAction(
-                      icon: Icons.spa_outlined,
-                      heading: 'Browse collection',
-                      caption: 'Explore perfumes',
-                      onTap: widget.onExplore,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                children: const [
-                  _CapsuleChip(label: 'Soft florals'),
-                  _CapsuleChip(label: 'Clean musk'),
-                  _CapsuleChip(label: 'Romantic rose'),
-                  _CapsuleChip(label: 'Everyday picks'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 18, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'EDITOR\'S PICKS',
-                          style: TextStyle(
-                            color: rose,
-                            letterSpacing: 2,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Scents to adore',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w600,
-                            color: headline,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: widget.onExplore,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('View all', style: TextStyle(fontSize: 11)),
-                        SizedBox(width: 3),
-                        Icon(Icons.arrow_outward_rounded, size: 15),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            FutureBuilder<List<dynamic>>(
-              future: perfumesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SizedBox(
-                    height: 190,
-                    child: Center(child: CircularProgressIndicator(color: rose)),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _QuietCollectionState(
-                    message: 'Our collection is taking a moment to load.',
-                    button: 'Try again',
-                    onTap: retry,
-                  );
-                }
-                final perfumes = (snapshot.data ?? [])
-                    .whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .take(8)
-                    .toList();
-                if (perfumes.isEmpty) {
-                  return _QuietCollectionState(
-                    message: 'The collection will appear here soon.',
-                    button: 'Explore',
-                    onTap: widget.onExplore,
-                  );
-                }
-                return SizedBox(
-                  height: 218,
-                  child: ListView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 15),
-                    itemCount: perfumes.length,
-                    itemBuilder: (context, index) => SizedBox(
-                      width: 165,
-                      child: PerfumeCard(item: perfumes[index]),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 18),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Material(
-                color: dark ? const Color(0xFF382D33) : const Color(0xFFEAD4D5),
-                borderRadius: BorderRadius.circular(24),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: widget.onProfile,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .58),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Icon(Icons.person_outline_rounded, color: rose),
-                        ),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Make it personal.',
-                                style: GoogleFonts.playfairDisplay(
-                                  color: headline,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Sign in to save favorites and tailor your scent journey.',
-                                style: TextStyle(fontSize: 10.7, height: 1.38),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.arrow_forward_rounded, size: 19, color: rose),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _CapsuleChip extends StatelessWidget {
-  const _CapsuleChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF342B30) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: rose.withValues(alpha: .10)),
-      ),
-      child: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-    );
-  }
-}
-
-class _EditorialAction extends StatelessWidget {
-  const _EditorialAction({
-    required this.icon,
-    required this.heading,
-    required this.caption,
-    required this.onTap,
-  });
-
+class _HomeShortcut extends StatelessWidget {
+  const _HomeShortcut({required this.icon, required this.title,
+    required this.subtitle, required this.onTap});
   final IconData icon;
-  final String heading;
-  final String caption;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: dark ? const Color(0xFF3B3037) : const Color(0xFFF5E8E6),
-      borderRadius: BorderRadius.circular(22),
+      color: dark ? const Color(0xFF443036) : const Color(0xFFF6EDE8),
+      borderRadius: BorderRadius.circular(19),
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 13, 10, 13),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: blush.withValues(alpha: .65),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(icon, color: const Color(0xFF985E6A), size: 19),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(right: 4),
-                    child: Icon(Icons.north_east_rounded, size: 15, color: rose),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                heading,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                caption,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10.5, color: rose),
-              ),
-            ],
-          ),
-        ),
+        onTap: onTap, borderRadius: BorderRadius.circular(19),
+        child: Padding(padding: const EdgeInsets.fromLTRB(11, 12, 8, 12),
+          child: Row(children: [
+            Container(width: 39, height: 42,
+              decoration: BoxDecoration(color: blush.withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, size: 19, color: const Color(0xFF8F3E4D))),
+            const SizedBox(width: 8),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 3),
+              Text(subtitle, style: const TextStyle(fontSize: 9.2, color: rose),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            ])),
+          ])),
       ),
     );
   }
@@ -790,7 +526,7 @@ class _QuietCollectionState extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF382F34) : const Color(0xFFF6EDEA),
+          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF443036) : const Color(0xFFFFF1EC),
           borderRadius: BorderRadius.circular(17),
           border: Border.all(color: rose.withValues(alpha: .14)),
         ),
@@ -823,7 +559,7 @@ class PerfumeCard extends StatelessWidget {
     final imageUrl = (item['imageUrl'] ?? '').toString();
     return Card(
       margin: const EdgeInsets.all(5),
-      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF40343A) : const Color(0xFFFFFEFD),
+      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF493238) : const Color(0xFFFFFCFA),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
@@ -858,7 +594,7 @@ class PerfumeCard extends StatelessWidget {
               '${item['brand'] ?? ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF7C6F74)),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF79676C)),
             ),
             const SizedBox(height: 4),
             Text(
@@ -1012,6 +748,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
         Text('Find a special scent', style: GoogleFonts.playfairDisplay(fontSize: 30)),
         const SizedBox(height: 12),
         const Text('Tell us about the recipient and discover PERFUMIA recommendations.'),
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftFinderPage())), icon: const Icon(Icons.card_giftcard), label: const Text('Open complete Gift Finder')),
+
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftTrackingPage())), icon: const Icon(Icons.local_shipping_outlined), label: const Text('Track a gift')),
+        OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftRevealPage())), icon: const Icon(Icons.qr_code), label: const Text('Open a QR gift')),
         const SizedBox(height: 22),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'Recipient name')),
         const SizedBox(height: 15),
@@ -1103,9 +845,17 @@ class _ProfilePageState extends State<ProfilePage> {
           profile = data;
           loadingProfile = false;
         });
-      } catch (_) {
+      } catch (error) {
+        // Network failures must not erase a valid saved login.
+        final unauthorized = error is DioException &&
+            (error.response?.statusCode == 401 || error.response?.statusCode == 403);
+        if (unauthorized) await PerfumiaApi.instance.clearLocalSession();
         if (!mounted) return;
-        setState(() => loadingProfile = false);
+        setState(() {
+          if (unauthorized) signedIn = false;
+          profile = null;
+          loadingProfile = false;
+        });
       }
     } else {
       setState(() => profile = null);
@@ -1149,6 +899,26 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ] else ...[
           _ProfileSummaryCard(profile: profile, loading: loadingProfile),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UserAccountHub())),
+            icon: const Icon(Icons.apps_outlined), label: const Text('Orders, invoices, notifications & support'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final updated = await Navigator.push<bool>(context, MaterialPageRoute(
+                builder: (_) => WorkspaceEditor(
+                  title: 'Edit profile', path: '/user/profile', method: 'PATCH',
+                  fields: const ['name'],
+                  initial: {'name': profile?['name'] ?? (profile?['user'] is Map ? profile!['user']['name'] : '')},
+                ),
+              ));
+              if (updated == true) await refresh();
+            },
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit profile'),
+          ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
             onPressed: () async {
@@ -1165,11 +935,6 @@ class _ProfilePageState extends State<ProfilePage> {
           title: const Text('Dark mode'),
           value: widget.dark,
           onChanged: (v) => widget.onSettings(theme: v),
-        ),
-        SwitchListTile(
-          title: const Text('Arabic interface (RTL)'),
-          value: widget.arabic,
-          onChanged: (v) => widget.onSettings(lang: v),
         ),
         const Divider(),
         const Text('NOTIFICATIONS', style: TextStyle(color: rose, letterSpacing: 2)),
@@ -1188,7 +953,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Text(
             'PERFUMIA · Crafted with care',
             style: TextStyle(
-              color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : const Color(0xFF8A7A7E),
+              color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : const Color(0xFF887579),
               fontSize: 11.5,
             ),
           ),
@@ -1211,7 +976,7 @@ class _AuthHeroCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        color: dark ? const Color(0xFF342B30) : sand,
+        color: dark ? const Color(0xFF38272E) : sand,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1263,7 +1028,7 @@ class _ProfileSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF352B31) : sand,
+        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF443036) : sand,
       ),
       child: Row(
         children: [
@@ -1404,7 +1169,7 @@ class _MiniBenefit extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF32282E) : const Color(0xFFF6ECEA),
+        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF443036) : const Color(0xFFFFF1EC),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1452,7 +1217,17 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       await PerfumiaApi.instance.login(email.text.trim(), password.text);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        final isAdmin = PerfumiaApi.instance.currentRole == 'ADMIN';
+        if (isAdmin) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const WorkspaceHome(admin: true)),
+            (route) => route.isFirst,
+          );
+        } else {
+          Navigator.pop(context, true);
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => error = apiError(e));
     } finally {
@@ -1488,6 +1263,10 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 12),
               Text(error!, style: const TextStyle(color: Colors.red)),
             ],
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const AccountSecurityPage(recovery: true))),
+              child: const Text('Forgot password?')),
             const SizedBox(height: 14),
             TextButton(
               onPressed: () async {

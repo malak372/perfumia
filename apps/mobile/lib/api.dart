@@ -57,6 +57,12 @@ class PerfumiaApi {
     }
   }
 
+  Future<void> clearLocalSession() async {
+    await secure.delete(key: 'accessToken');
+    await secure.delete(key: 'refreshToken');
+    currentRole = null;
+  }
+
   Future<bool> get signedIn async => await secure.read(key: 'accessToken') != null;
 
   Future<void> logout() async {
@@ -65,11 +71,21 @@ class PerfumiaApi {
     } catch (_) {}
     await secure.delete(key: 'accessToken');
     await secure.delete(key: 'refreshToken');
+    currentRole = null;
+  }
+
+  String? currentRole;
+
+  Future<dynamic> request(String method, String path, {dynamic data}) async {
+    final response = await dio.request(path, data: data, options: Options(method: method));
+    return response.data;
   }
 
   Future<void> login(String email, String password) async {
     final res = await dio.post('/auth/login', data: {'email': email, 'password': password});
     await storeSession(Map<String, dynamic>.from(res.data));
+    final user = res.data is Map ? res.data['user'] : null;
+    currentRole = user is Map ? user['role']?.toString() : null;
   }
 
   Future<Map<String, dynamic>> register(String name, String email, String password) async {
@@ -100,6 +116,36 @@ class PerfumiaApi {
 
   Future<Map<String, dynamic>> recommend(Map<String, dynamic> payload) async {
     return Map<String, dynamic>.from((await dio.post('/user/recommendations', data: payload)).data);
+  }
+
+  Future<Map<String, dynamic>> createGiftOrder(Map<String, dynamic> payload, {String? guestToken}) async {
+    final response = await dio.post('/user/orders', data: payload,
+      options: Options(headers: guestToken == null ? {} : {'x-guest-token': guestToken}));
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Match POST /user/orders/:orderId/personalization/voice (multipart field: file).
+  Future<Map<String, dynamic>> uploadGiftVoice(String orderId, String filePath,
+      {String? guestToken}) async {
+    final file = await MultipartFile.fromFile(filePath);
+    final response = await dio.post(
+      '/user/orders/${Uri.encodeComponent(orderId)}/personalization/voice',
+      data: FormData.fromMap({'file': file}),
+      options: Options(headers: {
+        if (guestToken != null && guestToken.isNotEmpty) 'x-guest-token': guestToken,
+      }),
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<String?> fetchCurrentRole() async {
+    final response = await dio.get('/auth/me');
+    final data = response.data;
+    if (data is Map) {
+      currentRole = data['role']?.toString() ??
+          (data['user'] is Map ? data['user']['role']?.toString() : null);
+    }
+    return currentRole;
   }
 
   Future<Map<String, dynamic>> profile() async {
