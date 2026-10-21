@@ -4,7 +4,7 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import { PerfumesService } from './perfumes.service.js';
 
 /**
- * Provides public perfume catalog endpoints for browsing currently available perfumes.
+ * Provides public perfume catalog endpoints for browsing active perfumes and stock status.
  *
  * Base route:
  * /user/perfumes
@@ -18,7 +18,7 @@ export class PerfumesController {
   constructor(private readonly service: PerfumesService) {}
 
   /**
-   * Returns active perfumes that currently have available inventory.
+   * Returns all active perfumes, including out-of-stock perfumes marked with inStock=false.
    *
    * GET /user/perfumes
    */

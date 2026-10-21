@@ -33,7 +33,8 @@ export class PerfumesService {
   }
 
   /**
-   * Returns active perfumes enriched with efficiently aggregated available stock.
+   * Returns every active perfume, including those awaiting bin assignment or restocking.
+   * Inventory flags remain accurate so recommendations/orders can require stock.
    */
   async list() {
     const [perfumes, bins] = await Promise.all([
@@ -64,8 +65,7 @@ export class PerfumesService {
 
     return perfumes
       .map((perfume: any) => {
-        const stock =
-          stockByPerfume.get(perfume.id) ?? 0;
+        const stock = stockByPerfume.get(perfume.id) ?? 0;
 
         return {
           ...this.withImage(perfume),
@@ -73,7 +73,12 @@ export class PerfumesService {
           inStock: stock > 0,
         };
       })
-      .filter((item: any) => item.inStock);
+      // Display purchasable fragrances first, followed by out-of-stock items.
+      // Do not hide active perfumes whose physical bins have not been filled.
+      .sort((a: any, b: any) =>
+        Number(b.inStock) - Number(a.inStock) ||
+        String(a.name).localeCompare(String(b.name)),
+      );
   }
 
   /**

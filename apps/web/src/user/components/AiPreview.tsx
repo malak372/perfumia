@@ -2,8 +2,10 @@ import type { Perfume } from '../../shared/types'
 import { ArrowUpRight, Sparkles } from '../../shared/Icons'
 interface Props { perfumes: Perfume[]; onOpenFinder: () => void }
 export function AiPreview({ perfumes, onOpenFinder }: Props) {
-  const families = Array.from(new Set(perfumes.map(p=>p.fragranceFamily).filter(Boolean))).slice(0,3)
-  const notes = Array.from(new Set(perfumes.flatMap(p=>p.notes || []))).slice(0,3)
+  // Only suggest preference chips the live AI can currently match to stocked perfumes.
+  const availablePerfumes = perfumes.filter(p => p.active !== false && p.inStock !== false)
+  const families = Array.from(new Set(availablePerfumes.map(p=>p.fragranceFamily).filter(Boolean))).slice(0,3)
+  const notes = Array.from(new Set(availablePerfumes.flatMap(p=>p.notes || []))).slice(0,3)
   return <section className="ai-preview-section" id="ai-finder">
     <div className="ai-preview-intro"><div><span className="section-kicker">✦ &nbsp; AI GIFT FINDER</span><h2>You know them. We’ll find their scent.</h2></div><div><p>Their personality is the starting point. PERFUMIA combines preferences with available inventory and returns the three most suitable perfumes.</p><button className="text-link" type="button" onClick={onOpenFinder}>Start the real questionnaire <ArrowUpRight /></button></div></div>
     <div className="ai-preview-grid">
