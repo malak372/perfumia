@@ -19,7 +19,8 @@ const ink = Color(0xFF332128);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Keep the saved secure session across app restarts, like the website.
+  // Clear tokens left by older builds; new sessions live in memory only.
+  await PerfumiaApi.instance.clearLegacySavedSession();
   runApp(const PerfumiaApp());
 }
 
