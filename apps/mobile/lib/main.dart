@@ -701,43 +701,11 @@ class DiscoverPage extends StatefulWidget {
 }
 
 class _DiscoverPageState extends State<DiscoverPage> {
-  final name = TextEditingController();
-  final budget = TextEditingController(text: '100');
-  String? gender;
-  bool loading = false;
-  String? message;
-  Map<String, dynamic>? result;
-
-  @override
-  void dispose() {
-    name.dispose();
-    budget.dispose();
-    super.dispose();
-  }
-
-  Future<void> recommend() async {
-    final amount = double.tryParse(budget.text);
-    if (name.text.trim().isEmpty || amount == null || amount <= 0) {
-      setState(() => message = 'Enter the recipient name and a valid budget.');
-      return;
-    }
-    setState(() {
-      loading = true;
-      message = null;
-      result = null;
-    });
-    try {
-      final response = await PerfumiaApi.instance.recommend({
-        'recipientName': name.text.trim(),
-        'budget': amount,
-        if (gender != null) 'recipientGender': gender,
-      });
-      if (mounted) setState(() => result = response);
-    } catch (error) {
-      if (mounted) setState(() => message = apiError(error));
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
+  void openGiftFinder() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const GiftFinderPage()),
+    );
   }
 
   @override
@@ -750,52 +718,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
         const SizedBox(height: 12),
         const Text('Tell us about the recipient and discover PERFUMIA recommendations.'),
         const SizedBox(height: 16),
-        FilledButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftFinderPage())), icon: const Icon(Icons.card_giftcard), label: const Text('Open complete Gift Finder')),
-
-        const SizedBox(height: 10),
         OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftTrackingPage())), icon: const Icon(Icons.local_shipping_outlined), label: const Text('Track a gift')),
         OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GiftRevealPage())), icon: const Icon(Icons.qr_code), label: const Text('Open a QR gift')),
         const SizedBox(height: 22),
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Recipient name')),
-        const SizedBox(height: 15),
-        TextField(
-          controller: budget,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Budget', prefixText: '\$ '),
-        ),
-        const SizedBox(height: 15),
-        Wrap(
-          spacing: 7,
-          children: ['FEMALE', 'MALE', 'OTHER', 'PREFER_NOT_TO_SAY']
-              .map(
-                (value) => ChoiceChip(
-                  label: Text(value.replaceAll('_', ' ')),
-                  selected: gender == value,
-                  onSelected: (selected) => setState(() => gender = selected ? value : null),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 25),
         FilledButton(
-          onPressed: loading ? null : recommend,
-          child: Text(loading ? 'Finding...' : 'Find my perfume ✨'),
+          onPressed: openGiftFinder,
+          child: const Text('Discover Your Perfect Scent ✨'),
         ),
-        if (message != null) Padding(padding: const EdgeInsets.all(12), child: Text(message!)),
-        if (result != null) ...[
-          const SizedBox(height: 20),
-          Text('Your matches', style: GoogleFonts.playfairDisplay(fontSize: 24)),
-          ...((result!['recommendations'] as List?) ?? []).map((item) {
-            final data = Map<String, dynamic>.from(item as Map);
-            final perfume = data['perfume'];
-            return Card(
-              child: ListTile(
-                title: Text(perfume is Map ? '${perfume['name']}' : 'Perfume'),
-                subtitle: Text('${data['reason'] ?? ''}'),
-              ),
-            );
-          }),
-        ],
         const SizedBox(height: 24),
       ],
     );
