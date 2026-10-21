@@ -64,6 +64,7 @@ export class AdminBinsService {
             await this.ensurePerfumeExists(
                 dto.perfumeId,
             );
+            await this.ensurePerfumeNotAssigned(dto.perfumeId);
         }
 
         const bin =
@@ -465,6 +466,17 @@ export class AdminBinsService {
      * A bin containing stock cannot be reassigned to a different
      * perfume because doing so would invalidate inventory history.
      */
+    /** Prevent one perfume from being stored in multiple bins. */
+    private async ensurePerfumeNotAssigned(perfumeId: string, excludeBinId?: string) {
+        const bins = await this.prisma.db.orm.public.Bin.where({ perfumeId }).all();
+        const existing = bins.find((bin) => bin.id !== excludeBinId);
+        if (existing) {
+            throw new ConflictException(
+                `This perfume is already assigned to bin ${existing.code}. Unassign it first.`,
+            );
+        }
+    }
+
     async assignPerfume(
         id: string,
         perfumeId: string,
@@ -491,6 +503,8 @@ export class AdminBinsService {
                     ),
             };
         }
+
+        await this.ensurePerfumeNotAssigned(perfumeId, id);
 
         if (
             bin.quantity > 0 ||

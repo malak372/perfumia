@@ -172,3 +172,76 @@
  .admin-workspace .admin-identity--qr-codes .qr-studio-action{grid-column:1;white-space:normal}
  .admin-workspace .admin-identity--qr-codes .qr-studio-intro h2{font-size:27px!important}
 }
+
+/* 2026 storefront palette alignment — visual-only overrides.
+   Matches src/user/brand-refresh.css: warm ivory, peach blush, muted rose. */
+.admin-shell{
+ --rose:#b96061;--berry:#8f3e4d;--blush:#fae7e2;--petal:#fffaf8;
+ --rose-line:#ead9d5;--rose-ink:#332128;
+ background:linear-gradient(145deg,#fffaf8 0%,#faeeea 53%,#fff8f5 100%)!important;
+ color:#332128;
+}
+.admin-sidebar{
+ background:linear-gradient(165deg,#fffaf8 0%,#fae8e3 58%,#f5d9d3 100%)!important;
+ border-right:1px solid #ead9d5!important;
+ box-shadow:8px 0 26px rgba(91,46,54,.055)!important;
+ color:#643c45!important;
+}
+.admin-sidebar::before{opacity:.08!important;background-image:radial-gradient(circle,#c88882 1px,transparent 2px)!important}
+.admin-brand{border-bottom-color:#e9d3cf!important}
+.admin-brand strong{color:#793b49!important}
+.admin-brand small,.atelier-nav-caption{color:#956a70!important}
+.admin-brand .atelier-brand-symbol{border-color:#dbb9b2!important;background:#fff6f3!important;box-shadow:none!important}
+.admin-brand .atelier-brand-symbol::before{color:#b96061!important}
+.admin-sidebar nav a{color:#70464e!important}
+.admin-sidebar nav a:hover{background:rgba(185,96,97,.1)!important}
+.admin-sidebar nav a.active{background:linear-gradient(105deg,#f6dcd7,#f0c8c4)!important;color:#813b49!important;border-color:#ecc6c0!important;box-shadow:0 5px 14px rgba(137,65,72,.09)!important}
+.admin-sidebar-bottom{border-top-color:#e6cbc5!important}
+.admin-user-card{background:rgba(255,250,248,.74)!important;border:1px solid #e6cbc5!important;color:#643c45!important}
+.admin-user-card strong,.admin-user-card small{color:#754e55!important}
+.admin-sidebar-bottom button,.admin-sidebar-bottom>a{background:rgba(255,250,248,.58)!important;border-color:#e5c8c2!important;color:#763f4b!important}
+.admin-sidebar-bottom button:hover,.admin-sidebar-bottom>a:hover{background:#fffaf8!important}
+.admin-user-card>span,.perfumia-topbar-avatar{background:linear-gradient(135deg,#d68f91,#b96061)!important;color:#fff!important}
+.perfumia-admin-topbar{background:rgba(255,250,248,.96)!important;border-color:#ead9d5!important}
+.perfumia-topbar-label{color:#8f3e4d!important}
+.perfumia-topbar-monogram{background:#fae7e2!important;color:#a9555c!important}
+.perfumia-topbar-monogram .perfumia-topbar-flower-core{fill:#fae7e2!important}
+.perfumia-topbar-status{background:#fff3f0!important;border-color:#ead3ce!important;color:#9e5a60!important}
+.admin-page,.admin-identity{--pf-accent:#b96061!important;--pf-accent-2:#eec2b5!important;--pf-line:#ead9d5!important}
+.admin-workspace .admin-identity>.page-header,
+.admin-workspace .admin-identity>.admin-page-header{
+ background:linear-gradient(115deg,#fff8f4 0%,#fae7e2 55%,#f3d0c9 100%)!important;
+ border-color:#ead3ce!important;box-shadow:0 13px 30px rgba(143,62,77,.075)!important;
+}
+.admin-workspace .admin-identity>.page-header h1,
+.admin-workspace .admin-identity>.admin-page-header h1{color:#64333f!important}
+.admin-workspace .admin-identity .card,
+.admin-workspace .admin-identity .table-shell,
+.admin-workspace .admin-identity .admin-table-wrap,
+.admin-workspace .admin-identity .stat-card,
+.admin-workspace .admin-identity .admin-toolbar,
+.admin-dashboard-panels section,.admin-stat-grid article{
+ background:linear-gradient(145deg,#fffdfb,#fff7f4)!important;
+ border-color:#eadbd7!important;box-shadow:0 9px 24px rgba(91,46,54,.045)!important;
+}
+.admin-workspace .admin-identity thead,.admin-workspace .admin-identity .admin-table thead,
+.admin-table th{background:#faede9!important}
+.admin-workspace .admin-identity tbody tr:hover{background:#fff5f1!important}
+.admin-primary,.admin-workspace .admin-identity .admin-primary,
+.admin-workspace .admin-identity .qr-studio-action{
+ background:linear-gradient(110deg,#c87572,#a94f5d)!important;
+ border-color:#ad6265!important;color:#fff!important;
+ box-shadow:0 8px 20px rgba(166,77,89,.14)!important;
+}
+.admin-workspace .admin-identity input:focus,
+.admin-workspace .admin-identity select:focus,
+.admin-workspace .admin-identity textarea:focus{outline-color:#c87572!important}
+.admin-workspace .admin-identity--qr-codes .qr-studio-intro{background:linear-gradient(120deg,#fae7e2,#fff7f4)!important;border-color:#ead3ce!important}
+.admin-workspace .admin-identity--qr-codes .qr-studio-intro h2{color:#64333f!important}
+.admin-workspace .admin-identity--qr-codes .qr-studio-intro p{color:#79676c!important}
+.admin-workspace .admin-identity--qr-codes .qr-studio-intro .qr-studio-kicker{color:#b46c62!important}
+.admin-workspace .admin-identity--qr-codes .qr-preview,
+.admin-workspace .admin-identity--qr-codes .qr-color-field,
+.admin-workspace .admin-identity--qr-codes .summary-strip span{background:#fffaf8!important;border-color:#ead9d5!important}
+.admin-workspace .admin-identity--qr-codes .summary-strip strong{color:#9f4d5b!important}
+.admin-identity--qr-codes,.admin-identity--ai-models{--pf-accent:#b96061!important;--pf-accent-2:#eec2b5!important}
