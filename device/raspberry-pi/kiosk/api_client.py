@@ -1,0 +1,150 @@
+"""Minimal, dependency-free client for PERFUMIA's published NestJS API.
+
+Exactly the same public routes and field names used by apps/web/src/shared/api.ts.
+No local dummy recommendations, credentials, or simulator fallbacks.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from typing import Any
+
+DEFAULT_API_URL = "https://perfumia-production.up.railway.app"
+MAX_RESPONSE_BYTES = 3 * 1024 * 1024
+
+
+class ApiError(Exception):
+    """Actionable network/HTTP/response error, safe to show on the kiosk."""
+
+
+def api_origin() -> str:
+    origin = os.getenv("PERFUMIA_API_URL", DEFAULT_API_URL).strip().rstrip("/")
+    if not re.fullmatch(r"https://[^\s/]+(?:/[^?#]*)?", origin):
+        raise ApiError("Configure PERFUMIA_API_URL with an HTTPS API address.")
+    return origin
+
+
+def _request(path: str, *, method: str = "GET", data: dict[str, Any] | None = None,
+             guest_token: str | None = None) -> Any:
+    if not path.startswith("/") or path.startswith("//"):
+        raise ValueError("Invalid API path")
+    headers = {"Accept": "application/json", "User-Agent": "PERFUMIA-RaspberryPi/2.0"}
+    if data is not None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    else:
+        body = None
+    if guest_token:
+        headers["x-guest-token"] = guest_token
+    req = urllib.request.Request(api_origin() + path, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=17) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise ApiError("The server returned an unexpectedly large response.")
+    except urllib.error.HTTPError as exc:
+        try:
+            obj = json.loads(exc.read(32768).decode("utf-8"))
+            message = obj.get("message", obj.get("error")) if isinstance(obj, dict) else None
+            if isinstance(message, list):
+                message = ", ".join(str(item) for item in message)
+            if not isinstance(message, str) or not message:
+                message = "Request failed"
+        except (ValueError, UnicodeError):
+            message = "Request failed"
+        raise ApiError(f"{message} (HTTP {exc.code})") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ApiError("Cannot reach the PERFUMIA server. Check Wi-Fi and try again.") from exc
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ApiError("The PERFUMIA server returned an invalid response.") from exc
+
+
+def list_perfumes() -> list[dict]:
+    value = _request("/user/perfumes")
+    if not isinstance(value, list) or any(not isinstance(p, dict) for p in value):
+        raise ApiError("The perfume catalog format is not supported.")
+    return [p for p in value if p.get("active") is not False and p.get("inStock") is not False]
+
+
+def recommend(*, name: str, age: str, occasion: str, budget: int,
+              taste: str, families: list[str], notes: list[str],
+              personality: str, personal_style: str, dislikes: str,
+              other: str) -> dict:
+    """Mirror GiftFinder.tsx submitRecommendation() for identical matching semantics."""
+    if not name.strip() or len(name.strip()) > 80:
+        raise ApiError("Please enter a recipient name (up to 80 characters).")
+    if age and (not age.isdigit() or not 1 <= int(age) <= 120):
+        raise ApiError("Age must be between 1 and 120, or left blank.")
+    if not 1 <= budget <= 100000:
+        raise ApiError("Please choose a valid fragrance budget.")
+    if taste not in ("know", "discover"):
+        raise ApiError("Please choose whether you know their fragrance taste.")
+    personalities = {"calm": "Calm & gentle", "confident": "Bold & confident",
+                     "elegant": "Elegant & sophisticated", "cheerful": "Cheerful & energetic"}
+    styles = {"classic": "Classic & timeless", "minimal": "Simple & minimal",
+              "modern": "Modern & trendy", "expressive": "Creative & expressive"}
+    extra = [
+        f"Gift occasion: {occasion}." if occasion else "",
+        "The gift buyer does not know the recipient's fragrance preferences. Do not assume they like particular notes or fragrance families." if taste == "discover" else "",
+        f"Recipient personality (a loose gifting cue, not a known fragrance preference): {personalities[personality]}." if taste == "discover" and personality in personalities else "",
+        f"Recipient personal style (a loose gifting cue): {styles[personal_style]}." if taste == "discover" and personal_style in styles else "",
+        f"Recipient dislikes these scents: {dislikes.strip()}." if taste == "know" and dislikes.strip() else "",
+        f"Other known details: {other.strip()}." if other.strip() else "",
+    ]
+    payload: dict[str, Any] = {
+        "recipientName": name.strip(),
+        "budget": int(budget),
+        "fragrancePreferences": families[:20] if taste == "know" else [],
+        "preferredNotes": notes[:20] if taste == "know" else [],
+    }
+    if age:
+        payload["age"] = int(age)
+    desc = " ".join(filter(None, extra))[:500]
+    if desc:
+        payload["description"] = desc
+    result = _request("/user/recommendations", method="POST", data=payload)
+    if not isinstance(result, dict) or not isinstance(result.get("recommendations"), list) or not result.get("preferenceId") or not result.get("recommendationRunId"):
+        raise ApiError("The server did not return a complete recommendation session.")
+    return result
+
+
+def create_order(result: dict, perfume_id: str, email: str, phone: str,
+                 message_type: str, message: str) -> dict:
+    """Creates a REAL order with source KIOSK; the server reserves stock.
+
+    Payment and hardware execution are controlled by the deployed backend, NOT this app.
+    """
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()):
+        raise ApiError("A valid contact email is required for guest orders.")
+    if message_type not in ("NONE", "TEXT"):
+        raise ApiError("Select a text note or no message on this kiosk.")
+    if message_type == "TEXT" and not message.strip():
+        raise ApiError("Write a gift message or select No message.")
+    if len(message) > 1000 or len(phone) > 30:
+        raise ApiError("The message or phone number is too long.")
+    if perfume_id not in [item.get("perfume", {}).get("id") for item in result.get("recommendations", []) if isinstance(item, dict)]:
+        raise ApiError("Choose a perfume from the current recommendations.")
+    token = result.get("guestToken")
+    if not token:
+        raise ApiError("The guest recommendation session expired. Please start again.")
+    payload = {
+        "preferenceId": result["preferenceId"],
+        "recommendationRunId": result["recommendationRunId"],
+        "selectedPerfumeId": perfume_id,
+        "source": "KIOSK",
+        "contactEmail": email.strip(),
+        "giftMessageType": message_type,
+    }
+    if phone.strip():
+        payload["contactPhone"] = phone.strip()
+    if message_type == "TEXT":
+        payload["messageText"] = message.strip()
+    value = _request("/user/orders", method="POST", data=payload, guest_token=token)
+    if not isinstance(value, dict) or not value.get("orderNumber"):
+        raise ApiError("The server returned an incomplete order confirmation.")
+    return value
