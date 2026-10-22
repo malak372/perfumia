@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { aiRaceTimeout, firstValidModel, selectRaceModels } from '../../common/ai/first-valid-model.js';
 
 /**
  * External AI provider used by PERFUMIA recommendations.
@@ -128,23 +129,10 @@ Return ONLY a JSON object with perfumeIds: an array of strings. No explanations.
 `.trim();
 
 /**
- * Ranks eligible perfumes through up to two database-selected AI models.
- *
- * Responsibilities:
- * - Read enabled PERFUME_RECOMMENDATION models from AiModel.
- * - Select the two highest-priority supported models.
- * - Try the fast model first and a backup only if necessary.
- * - Accept the first server-validated result.
- * - Avoid unnecessary high-demand calls when the fast model succeeds.
- * - Support GOOGLE and OPENROUTER providers.
- * - Keep model identifiers exclusively in the database.
- * - Return null when both attempts fail so the deterministic rule-based
- *   recommendation engine can safely take over.
- *
- * No model identifier is hard-coded in environment variables.
- * Provider API keys stay in environment configuration only.
- *
- * @author Malak
+ * Ranks approved inventory through multiple admin-enabled models in parallel.
+ * Only the first validated answer wins; remaining requests are aborted.
+ * Invalid results and provider failures cannot win the race.
+ * Rule-based recommendations remain the fallback if all providers fail.
  */
 @Injectable()
 export class AiRecommendationService {
@@ -156,69 +144,48 @@ export class AiRecommendationService {
     private readonly prisma: PrismaService,
   ) {}
 
-  /**
-   * Tries up to two ranked recommendation models in order.
-   *
-   * A successful fast model skips the heavy backup.
-   * If both fail, return null for rule-based fallback.
-   */
+  /** Race enabled recommendation models concurrently; accept only verified IDs. */
   async rank(
     input: AiRecommendationInput,
     candidates: AiPerfumeCandidate[],
   ): Promise<AiRecommendationResult | null> {
-    if (!candidates.length) {
-      return null;
-    }
+    if (!candidates.length) return null;
 
-    // Cap context to the highest rule-ranked candidates; their full descriptions
-    // are not necessary for AI ranking and caused slow, expensive responses.
     const maxCandidates = Math.min(24, this.positiveInteger(
       process.env['AI_MAX_CANDIDATES'],
       18,
     ));
-
-    const safeCandidates = candidates.slice(
-      0,
-      maxCandidates,
+    const safeCandidates = candidates.slice(0, maxCandidates);
+    const models = await this.resolveModels();
+    const availableModels = models.filter(model =>
+      model.provider === 'GOOGLE'
+        ? Boolean(process.env['GOOGLE_AI_API_KEY']?.trim() || process.env['GEMINI_API_KEY']?.trim())
+        : Boolean(process.env['OPENROUTER_API_KEY']?.trim()),
     );
 
-    const models = await this.resolveModels();
+    // Priority determines which models enter the race, not who wins it.
+    const selectedModels = selectRaceModels(
+      availableModels.sort((a, b) => a.priority - b.priority),
+    );
 
-    if (!models.length) {
-      this.logger.warn(
-        'No enabled GOOGLE or OPENROUTER PERFUME_RECOMMENDATION model exists in AiModel; using rule-based fallback',
-      );
+    if (!selectedModels.length) {
+      this.logger.warn('No enabled recommendation models with configured provider keys; using rule-based fallback');
       return null;
     }
 
-    // Flash-lite is preferred for responsiveness; heavy high-demand models are
-    // still available as fallback. Never claim provider availability is guaranteed.
-    const latencyRank = (model: ModelConfig) => {
-      const id = model.modelIdentifier.toLowerCase();
-      if (/flash[-_]lite|(?:^|[\/_-])mini(?:$|[\/_-])/.test(id)) return 0;
-      if (/flash|instant|haiku/.test(id)) return 1;
-      return 2;
-    };
-    const selectedModels = [...models].sort((a, b) =>
-      latencyRank(a) - latencyRank(b) || a.priority - b.priority).slice(0, 2);
-
-    // Prefer a responsive Flash Lite model without firing an expensive backup
-    // immediately. If it fails, try the next configured GOOGLE/OPENROUTER model.
-    // A provider-side 429/503 is not a failure of the customer's preferences.
-    for (const model of selectedModels) {
-      const controller = new AbortController();
-      try {
-        const winner = await this.runModel(model, input, safeCandidates, controller.signal);
-        this.logger.log(`AI recommendation winner: ${winner.provider}/${winner.modelIdentifier}`);
-        return winner;
-      } catch {
-        // runModel logs the actionable provider error; continue with the backup.
-      } finally {
-        controller.abort();
-      }
+    this.logger.log(`Racing ${selectedModels.length} recommendation model(s): ${selectedModels.map(m => `${m.provider}/${m.modelIdentifier}`).join(', ')}`);
+    try {
+      const winner = await firstValidModel(
+        selectedModels,
+        (model, signal) => this.runModel(model, input, safeCandidates, signal),
+        aiRaceTimeout('AI_RECOMMENDATION_RACE_TIMEOUT_MS', 16_000),
+      );
+      this.logger.log(`AI recommendation winner: ${winner.provider}/${winner.modelIdentifier}`);
+      return winner;
+    } catch {
+      this.logger.warn('All AI recommendation models failed or timed out; using verified rule-based recommendations');
+      return null;
     }
-    this.logger.warn('AI models unavailable; using verified rule-based recommendations');
-    return null;
   }
 
   /**
@@ -304,7 +271,7 @@ export class AiRecommendationService {
    * - priority
    * - optional non-secret configuration
    *
-   * Only the two highest-priority models are executed for each request.
+   * The highest-priority eligible models join the concurrent race (up to AI_RACE_MAX_MODELS).
    */
   private async resolveModels(): Promise<ModelConfig[]> {
     const configured =
@@ -313,7 +280,7 @@ export class AiRecommendationService {
           enabled: true,
           purpose: 'PERFUME_RECOMMENDATION',
         })
-        .orderBy((model) => model.priority.asc())
+        .orderBy((model: any) => model.priority.asc())
         .all();
 
     return configured
@@ -432,8 +399,8 @@ export class AiRecommendationService {
         model.modelIdentifier,
       );
 
-    const response =
-      await this.fetchWithTimeout(
+    const payload =
+      await this.fetchJsonWithTimeout(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`,
         {
           method: 'POST',
@@ -448,11 +415,6 @@ export class AiRecommendationService {
           model.configuration,
         ),
         signal,
-      );
-
-    const payload =
-      await this.readJsonResponse(
-        response,
         'Google Gemini',
       );
 
@@ -480,7 +442,7 @@ export class AiRecommendationService {
     signal: AbortSignal,
   ): Promise<string[]> {
     const apiKey =
-      process.env['OPENROUTER_API_KEY'];
+      process.env['OPENROUTER_API_KEY']?.trim();
 
     if (!apiKey) {
       throw new Error(
@@ -553,8 +515,8 @@ export class AiRecommendationService {
       headers['X-Title'] = appName;
     }
 
-    const response =
-      await this.fetchWithTimeout(
+    const payload =
+      await this.fetchJsonWithTimeout(
         'https://openrouter.ai/api/v1/chat/completions',
         {
           method: 'POST',
@@ -565,11 +527,6 @@ export class AiRecommendationService {
           model.configuration,
         ),
         signal,
-      );
-
-    const payload =
-      await this.readJsonResponse(
-        response,
         'OpenRouter',
       );
 
@@ -773,65 +730,37 @@ export class AiRecommendationService {
   }
 
   /**
-   * Performs an HTTP request with both a per-model timeout and
-   * a parent cancellation signal used by the parallel early-stop race.
+   * Fetches AND parses within the timeout, honoring race cancellation even
+   * when an upstream server delays the response body after sending headers.
    */
-  private async fetchWithTimeout(
+  private async fetchJsonWithTimeout(
     url: string,
     init: RequestInit,
     timeoutMs: number,
     parentSignal: AbortSignal,
-  ): Promise<Response> {
-    const controller =
-      new AbortController();
+    provider: string,
+  ): Promise<any> {
+    const controller = new AbortController();
+    let timedOut = false;
+    const abortFromParent = () => controller.abort();
 
-    const abortFromParent = () =>
+    if (parentSignal.aborted) controller.abort();
+    else parentSignal.addEventListener('abort', abortFromParent, { once: true });
+
+    const timer = setTimeout(() => {
+      timedOut = true;
       controller.abort();
-
-    if (parentSignal.aborted) {
-      controller.abort();
-    } else {
-      parentSignal.addEventListener(
-        'abort',
-        abortFromParent,
-        {
-          once: true,
-        },
-      );
-    }
-
-    const timer = setTimeout(
-      () => controller.abort(),
-      timeoutMs,
-    );
+    }, timeoutMs);
 
     try {
-      return await fetch(url, {
-        ...init,
-        signal: controller.signal,
-      });
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      return await this.readJsonResponse(response, provider);
     } catch (error) {
-      if (
-        error instanceof Error &&
-        error.name === 'AbortError'
-      ) {
-        if (parentSignal.aborted) {
-          throw error;
-        }
-
-        throw new Error(
-          `AI provider timed out after ${timeoutMs}ms`,
-        );
-      }
-
+      if (timedOut) throw new Error(`AI provider timed out after ${timeoutMs}ms`);
       throw error;
     } finally {
       clearTimeout(timer);
-
-      parentSignal.removeEventListener(
-        'abort',
-        abortFromParent,
-      );
+      parentSignal.removeEventListener('abort', abortFromParent);
     }
   }
 

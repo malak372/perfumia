@@ -18,6 +18,7 @@ import { orderProcessingTemplate } from './templates/order-processing.template.j
 import { paymentFailedTemplate } from './templates/payment-failed.template.js';
 import { paymentSuccessTemplate } from './templates/payment-success.template.js';
 import { supportReplyTemplate } from './templates/support-reply.template.js';
+import { contactReplyTemplate } from './templates/contact-reply.template.js';
 
 /**
  * Notification categories accepted by transactional email delivery.
@@ -116,6 +117,45 @@ export class EmailService {
         `Authentication email delivery failed (${input.purpose}): ${this.deliveryErrorSummary(error)}`,
       );
       throw new ServiceUnavailableException('Unable to send email right now. Please try again later.');
+    }
+  }
+
+  /**
+   * Sends an admin's Contact Us response directly to the address submitted with
+   * the message. Guests have no user notification record, so do not use
+   * sendNotification() (which requires a registered userId).
+   *
+   * A successful return means the provider accepted the message for delivery,
+   * not that the recipient has opened it or it reached their inbox.
+   */
+  async sendContactReply(input: {
+    to: string;
+    customerName: string;
+    originalSubject: string;
+    originalMessage: string;
+    reply: string;
+  }): Promise<{ messageId: string }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Contact reply email is disabled. Enable TRANSACTIONAL_EMAIL_ENABLED on the API server.',
+      );
+    }
+    const template = contactReplyTemplate(input);
+    try {
+      return await this.deliverEmail({
+        to: input.to,
+        subject: template.subject,
+        html: template.html,
+        text: template.text,
+      });
+    } catch (error) {
+      // Do not log addresses, reply text, email credentials or provider bodies.
+      this.logger.error(
+        `Contact reply email delivery failed: ${this.deliveryErrorSummary(error)}`,
+      );
+      throw new ServiceUnavailableException(
+        'Email could not be sent. Please check the email provider settings and retry.',
+      );
     }
   }
 
