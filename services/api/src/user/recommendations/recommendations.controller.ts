@@ -4,6 +4,7 @@ import { OptionalAuth } from '../../common/decorators/optional-auth.decorator.js
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { CreateRecommendationDto } from './dto/create-recommendation.dto.js';
 import { RecommendationsService } from './recommendations.service.js';
+import { GiftMessageService, GiftMessageDto } from './gift-message.service.js';
 
 /**
  * Provides the recommendation endpoint used by kiosk, web, and mobile clients.
@@ -16,7 +17,14 @@ import { RecommendationsService } from './recommendations.service.js';
 @ApiTags('User Recommendations')
 @Controller('user/recommendations')
 export class RecommendationsController {
-  constructor(private readonly service: RecommendationsService) {}
+  constructor(private readonly service: RecommendationsService, private readonly giftMessages: GiftMessageService) {}
+
+  @OptionalAuth()
+  @RateLimit(10, 60_000)
+  @Post('gift-message')
+  giftMessage(@Body() dto: GiftMessageDto) {
+    return this.giftMessages.generate(dto);
+  }
 
   /**
    * Generates and stores the best perfume recommendations for the supplied recipient preferences.

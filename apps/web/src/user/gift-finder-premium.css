@@ -276,3 +276,14 @@
   .finder-premium .finder-editorial {justify-content: flex-start; padding-top: clamp(42px, 7vh, 66px);}
   .finder-premium .finder-hero-signature {bottom: clamp(85px, 13vh, 125px);}
 }
+
+/* More informative recommendation cards */
+.finder-premium .recommendation-description{font-size:11px;line-height:1.6;color:#65535a;margin:7px 0 5px}.finder-premium .recommendation-why{font-size:11px;line-height:1.55;color:#845367}.finder-premium .recommendation-why b{font-weight:700;color:#7c2d47}.finder-premium .recommendation-card{align-items:start}.finder-premium .recommendation-copy{min-width:0}
+
+/* Compact customer-focused scent details */
+.finder-premium .recommendation-notes{font-size:11px;line-height:1.5;color:#8b6470;margin:5px 0 0}
+.finder-premium .recommendation-notes b{font-weight:700;color:#76465a}
+.finder-premium .recommendation-why{margin:6px 0 0}
+
+/* Readable, genuinely informative perfume introductions (no one-line truncation). */
+.finder-premium .recommendation-description {font-size:12px;line-height:1.65;max-width:56ch;white-space:normal;overflow:visible;display:block;max-height:none;-webkit-line-clamp:unset;}
