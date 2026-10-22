@@ -1,173 +1,183 @@
-"""PERFUMIA kiosk interface translations.
+"""Translation-only layer for the PERFUMIA kiosk (AR / EN).
 
-Only on-screen labels are translated. The API field names, option values, perfume
-IDs and submitted preference semantics remain identical to the web application.
+Arabic is Modern Standard Arabic. Public backend option values and request keys
+are never translated before being submitted to the API.
 """
 from __future__ import annotations
-
 import re
 
 LANG = "en"
 
 AR = {
-    # Home
-    "THE GIFT OF A FEELING": "هدية تترك إحساسًا",
-    "A scent for": "عطر يحكي",
-    "their story.": "حكايتهم.",
-    "Answer a few thoughtful questions and discover a fragrance made meaningful for someone special.":
-        "جاوبوا على أسئلة بسيطة، ونساعدكم تختاروا عطرًا مميزًا لشخص غالٍ عليكم.",
-    "START GIFT EXPERIENCE": "ابدأ تجربة الهدية",
-    "PERSONAL  ·  ELEGANT  ·  YOURS": "عطر خاص  ·  لحظة مميزة",
-    "Checking live perfume collection…": "جارٍ تحميل العطور المتوفرة…",
+    "Keep your suggested message, customize it, or add your voice.": "اختاري الرسالة المقترحة، عدّلي كلماتها أو أضيفي تسجيلًا بصوتك",
+    "Keep the suggested greeting, customize it, and optionally add voice.": "احتفظي بالرسالة المقترحة أو عدّليها وأضيفي صوتك إن أحببتِ",
+    "Pay on this kiosk, or scan the QR with your phone.": "أكملي الدفع على الشاشة أو بهاتفك عبر رمز QR",
+    "PAY HERE ON SCREEN": "ادفعي هنا على الشاشة",
+    "Pay here on the kiosk, or scan securely on your phone": "ادفعي هنا على الشاشة أو امسحي الرمز بهاتفك",
+    "THE GIFT OF A FEELING": "لأنها تستحق هدية تشبهها",
+    "A scent for": "عطر يشبه",
+    "their story.": "روحها",
+    "Answer a few thoughtful questions and discover a fragrance made meaningful for someone special.": "بضع أسئلة بسيطة، ونكتشف معًا عطراً يناسب شخصيتها ويعبّر عنها",
+    "START GIFT EXPERIENCE": "ابدأ رحلة الهدية",
+    "PERSONAL  ·  ELEGANT  ·  YOURS": "هدية بعطرها، ولمستك الخاصة",
+    "Checking live perfume collection…": "جارٍ تحميل العطور من السيرفر…",
     "No perfumes in stock right now": "لا توجد عطور متوفرة في المخزون حاليًا",
     "Collection connection unavailable": "تعذّر الاتصال بمجموعة العطور",
     "RETRY": "إعادة المحاولة",
-    "PERFUMIA": "PERFUMIA",  # brand identity remains identical
-    "A PERSONAL PERFUME JOURNEY": "رحلة لاختيار العطر المثالي",
-    # Question titles
-    "Who is this gift for?": "لمين حابين تقدّموا الهدية؟",
-    "What are we celebrating?": "شو المناسبة؟",
-    "Choose your budget.": "حدّدوا ميزانيتكم",
-    "Do you know their fragrance taste?": "بتعرفوا شو الروائح اللي بحبّوها؟",
-    "Which scents do they enjoy?": "أي عائلات عطرية بحبّوا؟",
-    "Which fragrance notes do they enjoy?": "شو النوتات العطرية المفضّلة؟",
-    "Describe their personality.": "كيف بتوصفوا شخصيتهم؟",
-    "How would you describe their style?": "كيف بتوصفوا أسلوبهم؟",
-    "A little more about them.": "تفاصيل بسيطة عنهم",
-    "Their fragrance edit.": "العطور المقترحة إلكم",
-    "Let's make it yours.": "خلّينا نجهّز الهدية",
-    "Make the gift personal.": "ضيفوا لمستكم الخاصة",
-    "Beautifully saved.": "تم حفظ الطلب بنجاح",
-    # Helpers
-    "Start with a name. Their age is optional.": "اكتبوا اسم الشخص، والعمر اختياري.",
-    "Select a moment, or skip if there's no special occasion.": "اختاروا المناسبة، أو تابعوا بدون تحديدها.",
-    "A comfortable maximum for the perfume itself.": "حدّدوا الحد الأعلى لسعر العطر.",
-    "Two paths, one beautifully personal gift.": "اختاروا الطريقة الأقرب لمعرفة ذوق الشخص.",
-    "Choose fragrance families they enjoy from our live collection.": "اختاروا الروائح اللي بحبّوها من العطور المتوفرة.",
-    "Choose any notes you know they enjoy. Optional.": "اختاروا أي نوتات بتعرفوا إنهم بحبّوها، أو تخطّوا السؤال.",
-    "Optional · A thoughtful clue, not a known scent preference.": "السؤال اختياري، وبساعد بالاقتراح دون افتراض ذوقهم.",
-    "This detail helps us personalize the recommendations.": "هاي المعلومة بتساعدنا نقرّب الاقتراحات لشخصيتهم.",
-    "Optional touches help shape the perfect suggestion.": "أي تفاصيل إضافية ممكن تساعدنا بالاختيار.",
-    "Up to three real suggestions from the live collection.": "حتى ٣ عطور مقترحة من المجموعة المتوفرة فعليًا.",
-    "A contact email is needed to save your order.": "بنحتاج بريدًا إلكترونيًا عشان نحفظ الطلب.",
-    "Personal note or no message — the choice is yours.": "اختاروا رسالة مكتوبة أو بدون رسالة.",
-    "Your order was created and is awaiting payment.": "تم إنشاء الطلب وهو بانتظار الدفع.",
-    # Editorial photo side
-    "01 / THE PERSON": "٠١ / الشخص",
-    "02 / THE MOMENT": "٠٢ / المناسبة",
-    "03 / YOUR BUDGET": "٠٣ / الميزانية",
-    "04 / THEIR TASTE": "٠٤ / الذوق",
-    "05 / SCENT FAMILIES": "٠٥ / العائلات العطرية",
-    "06 / THE DETAILS": "٠٦ / النوتات",
-    "05 / THEIR ESSENCE": "٠٥ / الشخصية",
-    "06 / PERSONAL STYLE": "٠٦ / الأسلوب",
-    "07 / FINISHING TOUCH": "٠٧ / التفاصيل",
-    "08 / YOUR EDIT": "٠٨ / الاختيارات",
-    "09 / YOUR DETAILS": "٠٩ / بيانات التواصل",
-    "10 / YOUR MESSAGE": "١٠ / رسالة الهدية",
-    "11 / A NEW STORY": "١١ / طلب جديد",
-    "Every story": "كل حكاية",
-    "begins with someone.": "بتبدأ بشخص.",
-    "Celebrate the": "لحظات تستحق",
-    "little things.": "الاحتفال.",
-    "A beautiful choice,": "اختيار جميل",
-    "at your price.": "على ميزانيتكم.",
-    "Know their scent": "ذوقهم بالعطر",
-    "or explore it?": "معروف أو نكتشفه؟",
-    "Follow their": "اكتشفوا عالم",
-    "fragrance world.": "روائحهم.",
-    "It's all in": "التفاصيل الصغيرة",
-    "the notes.": "بتصنع الفرق.",
-    "Capture their": "شخصيتهم",
-    "personality.": "مفتاح الاختيار.",
-    "Their signature": "أسلوبهم",
-    "sense of style.": "المميز.",
-    "The most personal": "أجمل لمسة",
-    "details matter.": "بالتفاصيل.",
-    "Curated with": "اقتراحات",
-    "care, just for you.": "منتقاة بعناية.",
-    "The finishing": "تفاصيل الهدية",
-    "touches.": "الأخيرة.",
-    "Make it": "خلوها",
-    "personal.": "مميزة.",
-    "Your gift story": "حكاية هديتكم",
-    "beautifully begins.": "بلّشت.",
-    # Main actions
+    "PERFUMIA": "PERFUMIA",
+    "A PERSONAL PERFUME JOURNEY": "رحلة لاختيار عطر يليق بها",
+    "Who is this gift for?": "لمن نختار هذا العطر؟",
+    "What are we celebrating?": "أي مناسبة نحتفل بها؟",
+    "Choose your budget.": "ما الميزانية المناسبة؟",
+    "Do you know their fragrance taste?": "هل تعرف العطور التي تحبها؟",
+    "Which scents do they enjoy?": "أي العائلات العطرية تفضّل؟",
+    "Which fragrance notes do they enjoy?": "أي النفحات أقرب إلى ذوقها؟",
+    "Describe their personality.": "أي وصف يشبه شخصيتها؟",
+    "How would you describe their style?": "أي أسلوب يعبّر عنها؟",
+    "A little more about them.": "هل هناك تفاصيل تجعل الهدية أميز؟",
+    "Their fragrance edit.": "عطور اختيرت لتناسب ذوقها",
+    "Let's make it yours.": "بقيت لمساتك الأخيرة",
+    "Make the gift personal.": "اكتب لها كلمات لا تُنسى",
+    "Beautifully saved.": "أصبحت هديتك أقرب إليها",
+    "Start with a name. Their age is optional.": "لنبدأ باسم صاحبة الهدية، وعمرها اختياري",
+    "Select a moment, or skip if there's no special occasion.": "اختر المناسبة إن وُجدت، أو تابع مباشرة",
+    "A comfortable maximum for the perfume itself.": "حدّد أعلى سعر مناسب للعطر",
+    "Two paths, one beautifully personal gift.": "اختر ما إذا كنت تعرف الروائح التي تفضلها، أو دعنا نساعدك في اكتشافها",
+    "Choose fragrance families they enjoy from our live collection.": "اختر الروائح الأقرب إلى ذوقها من مجموعتنا",
+    "Choose any notes you know they enjoy. Optional.": "اختر نفحات تحبها، أو تابع من دون تحديد",
+    "Optional · A thoughtful clue, not a known scent preference.": "صف شخصيتها لتقريب الاختيار، ويمكنك تخطّي السؤال",
+    "This detail helps us personalize the recommendations.": "يساعدنا أسلوبها في الوصول إلى عطر أقرب لشخصيتها",
+    "Optional touches help shape the perfect suggestion.": "تفاصيل صغيرة قد تصنع فرقًا كبيرًا، هذا السؤال اختياري",
+    "Up to three real suggestions from the live collection.": "حتى ثلاثة عطور حقيقية من مجموعتنا، حسب اختياراتك",
+    "A contact email is needed to save your order.": "أدخل بريدًا إلكترونيًا لإكمال الطلب",
+    "Personal note or no message — the choice is yours.": "أضف رسالة من القلب، أو تابع من دون رسالة",
+    "Your order was created and is awaiting payment.": "تم تسجيل طلب الهدية، والدفع لم يكتمل بعد",
+    "01 / THE PERSON": "صاحبة الهدية",
+    "02 / THE MOMENT": "المناسبة",
+    "03 / YOUR BUDGET": "الميزانية",
+    "04 / THEIR TASTE": "ذوقها العطري",
+    "05 / SCENT FAMILIES": "عائلات الروائح",
+    "06 / THE DETAILS": "النفحات المفضّلة",
+    "05 / THEIR ESSENCE": "شخصيتها",
+    "06 / PERSONAL STYLE": "أسلوبها",
+    "07 / FINISHING TOUCH": "تفاصيل إضافية",
+    "08 / YOUR EDIT": "ترشيحات العطور",
+    "09 / YOUR DETAILS": "بيانات التواصل",
+    "10 / YOUR MESSAGE": "كلمات من القلب",
+    "11 / A NEW STORY": "هدية جديدة",
+    "Every story": "هدية خاصة",
+    "begins with someone.": "تبدأ من اسمها",
+    "Celebrate the": "لأن اللحظات",
+    "little things.": "تستحق عطرًا",
+    "A beautiful choice,": "هدية تليق بها",
+    "at your price.": "ضمن ميزانيتك",
+    "Know their scent": "عطر تعرفه",
+    "or explore it?": "أم اكتشاف جديد؟",
+    "Follow their": "نفحات تحبها",
+    "fragrance world.": "وتشبه ذوقها",
+    "It's all in": "التميّز",
+    "the notes.": "في التفاصيل",
+    "Capture their": "لكل شخصية",
+    "personality.": "عطر يليق بها",
+    "Their signature": "أسلوبها الخاص",
+    "sense of style.": "سرّ جاذبيتها",
+    "The most personal": "تفاصيل صغيرة",
+    "details matter.": "تصنع ذكرى",
+    "Curated with": "اقتراحات قريبة",
+    "care, just for you.": "من روحها",
+    "The finishing": "لمستك",
+    "touches.": "تُكمل الهدية",
+    "Make it": "رسالة صغيرة",
+    "personal.": "بمعنى كبير",
+    "Your gift story": "هدية منتقاة",
+    "beautifully begins.": "لأجلها",
     "CONTINUE": "متابعة",
-    "CONTINUE · OPTIONAL": "متابعة (اختياري)",
-    "←  BACK": "رجوع ←",
-    "FIND THEIR SCENT": "اكتشفوا العطر المناسب",
-    "PERSONALIZE": "تخصيص الهدية",
-    "ADD GIFT MESSAGE": "إضافة رسالة الهدية",
-    "CREATE ORDER": "تأكيد إنشاء الطلب",
+    "CONTINUE · OPTIONAL": "متابعة دون اختيار",
+    "←  BACK": "رجوع",
+    "FIND THEIR SCENT": "اكتشف العطور المناسبة",
+    "PERSONALIZE": "إكمال الهدية",
+    "ADD GIFT MESSAGE": "إضافة رسالة للهدية",
+    "CREATE ORDER": "إنشاء الطلب",
     "NEW EXPERIENCE": "تجربة جديدة",
     "CHANGE BUDGET": "تعديل الميزانية",
     "PREV": "السابق",
-    "MORE": "المزيد",
+    "MORE": "التالي",
     "REFRESH COLLECTION": "تحديث المجموعة",
     "RETRY LIVE CATALOG": "إعادة تحميل العطور",
-    "HELP ME DISCOVER": "ساعدوني أكتشف الذوق",
-    "LIVE COLLECTION": "مجموعة العطور المباشرة",
-    "CATALOG CONNECTION": "اتصال قاعدة العطور",
+    "HELP ME DISCOVER": "ساعدني على الاختيار",
+    "LIVE COLLECTION": "مجموعة العطور",
+    "CATALOG CONNECTION": "الاتصال بالمجموعة",
     "PERSONALIZE THIS GIFT": "تخصيص الهدية",
-    # Fields
-    "RECIPIENT NAME  *": "اسم الشخص *",
-    "AGE (OPTIONAL)": "العمر (اختياري)",
-    "Tap to enter the name": "اضغطوا لكتابة الاسم",
-    "You can leave this blank": "ممكن تتركوه فارغًا",
-    "MAXIMUM PERFUME PRICE": "الحد الأعلى لسعر العطر",
-    "Adjust in $5 steps": "الزيادة أو النقصان بمقدار ٥ دولارات",
-    "SCENTS TO AVOID (OPTIONAL)": "روائح ما بحبّها (اختياري)",
-    "ONE LAST DETAIL (OPTIONAL)": "تفاصيل إضافية (اختياري)",
-    "ANYTHING ELSE ABOUT THEM? (OPTIONAL)": "في إشي إضافي عنهم؟ (اختياري)",
-    "Anything they dislike?": "روائح ما بحبّوها؟",
-    "Anything else we should know?": "في إشي ثاني لازم نعرفه؟",
-    "Tell us a little about them": "احكولنا شوي عنهم",
+    "RECIPIENT NAME  *": "اسم صاحبة الهدية *",
+    "AGE (OPTIONAL)": "عمرها (اختياري)",
+    "Tap to enter the name": "اضغط لإدخال الاسم",
+    "You can leave this blank": "يمكنك تركه فارغًا",
+    "MAXIMUM PERFUME PRICE": "الحد الأقصى لسعر العطر",
+    "Adjust in $5 steps": "تغيير الميزانية بمقدار ٥ دولارات",
+    "SCENTS TO AVOID (OPTIONAL)": "الروائح غير المفضّلة (اختياري)",
+    "ONE LAST DETAIL (OPTIONAL)": "معلومات إضافية (اختياري)",
+    "ANYTHING ELSE ABOUT THEM? (OPTIONAL)": "هل توجد تفاصيل أخرى عنها؟ (اختياري)",
+    "Anything they dislike?": "هل هناك روائح لا تحبّها؟",
+    "Anything else we should know?": "هل هناك شيء آخر ينبغي أن نعرفه؟",
+    "Tell us a little about them": "أخبرنا بالمزيد عنها",
     "YOUR SCENT": "العطر المختار",
     "CONTACT EMAIL  *": "البريد الإلكتروني *",
     "PHONE (OPTIONAL)": "رقم الهاتف (اختياري)",
-    "Enter your email address": "اكتبوا البريد الإلكتروني",
-    "Enter a phone number": "اكتبوا رقم الهاتف",
-    "HOW WOULD YOU LIKE TO PERSONALIZE IT?": "كيف بتحبّوا تخصصوا الهدية؟",
+    "Enter your email address": "أدخل بريدك الإلكتروني",
+    "Enter a phone number": "أدخل رقم الهاتف",
+    "HOW WOULD YOU LIKE TO PERSONALIZE IT?": "رسالة جميلة للهدية، يمكنكِ تعديلها أو الاحتفاظ بها",
     "WRITTEN NOTE": "رسالة مكتوبة",
-    "NO MESSAGE": "بدون رسالة",
-    "YOUR PERSONAL MESSAGE": "رسالتكم الخاصة",
-    "Tap to write your message": "اضغطوا لكتابة الرسالة",
-    "Your chosen fragrance can be registered without adding a written message.":
-        "ممكن تكملوا الطلب بدون إضافة رسالة.",
-    "ORDER RESERVES STOCK · PAYMENT NOT YET COMPLETED": "إنشاء الطلب يحجز المخزون · الدفع لم يتم بعد",
+    "NO MESSAGE": "دون رسالة",
+    "CUSTOM MESSAGE": "تعديل الرسالة",
+    "REGENERATE AI": "اقتراح جديد بالذكاء الاصطناعي",
+    "RECORD VOICE": "تسجيل رسالة صوتية",
+    "STOP RECORDING": "إيقاف التسجيل",
+    "PLAY VOICE": "استماع للتسجيل",
+    "DELETE VOICE": "حذف التسجيل",
+    "RETRY VOICE UPLOAD": "إعادة رفع التسجيل",
+    "START STRIPE": "الدفع عبر Stripe",
+    "CHECK PAYMENT": "التحقق من الدفع",
+    "FULL DESCRIPTION": "وصف العطر",
+    "PERFUME DETAILS": "تفاصيل العطر",
+    "PAYMENT": "الدفع الآمن",
+    "SECURE CHECKOUT": "الدفع الآمن",
+    "HARDWARE PROGRESS": "مراحل تجهيز الهدية",
+    "A personal greeting for her": "رسالة دافئة لصاحبة الهدية",
+    "USE SUGGESTED": "الاحتفاظ بالمقترحة",
+    "YOUR PERSONAL MESSAGE": "رسالتك إليها",
+    "Tap to write your message": "اكتب لها كلمات من القلب",
+    "Your chosen fragrance can be registered without adding a written message.": "يمكنك إنشاء الطلب دون كتابة رسالة.",
+    "ORDER RESERVES STOCK · PAYMENT NOT YET COMPLETED": "تسجيل الطلب يحجز المخزون، والدفع لم يكتمل بعد",
     "ORDER NUMBER": "رقم الطلب",
-    "Saved successfully. Payment has not been made yet.": "تم حفظ الطلب بنجاح، والدفع لسه ما تم.",
-    # Choices
+    "Saved successfully. Payment has not been made yet.": "حُفظ الطلب بنجاح، والدفع لم يتم بعد.",
     "Birthday": "عيد ميلاد",
     "Anniversary": "ذكرى سنوية",
     "Thank you": "شكر وتقدير",
-    "Just because": "هدية بدون مناسبة",
-    "A day worth celebrating": "يوم يستاهل الاحتفال",
-    "A meaningful moment": "لحظة إلها معنى",
-    "A thoughtful gesture": "لفتة جميلة ومميزة",
+    "Just because": "من دون مناسبة",
+    "A day worth celebrating": "يوم يستحق الاحتفال",
+    "A meaningful moment": "ذكرى عزيزة",
+    "A thoughtful gesture": "لفتة تقدير جميلة",
     "A lovely surprise": "مفاجأة لطيفة",
-    "I know their taste": "بعرف شو بحبّوا",
-    "Scents and notes they enjoy": "بعرف الروائح والنوتات المفضّلة",
-    "Help me discover": "ساعدوني أكتشف",
-    "Let personality guide us": "نختار بناءً على الشخصية والأسلوب",
+    "I know their taste": "أعرف الروائح التي تحبها",
+    "Scents and notes they enjoy": "عندي فكرة عن عطورها المفضّلة",
+    "Help me discover": "ساعدني أكتشف ذوقها",
+    "Let personality guide us": "نبدأ بشخصيتها وأسلوبها",
     "Calm & gentle": "هادئة ولطيفة",
     "Bold & confident": "جريئة وواثقة",
     "Elegant & sophisticated": "أنيقة وراقية",
     "Cheerful & energetic": "مرحة ومفعمة بالحيوية",
-    "Thoughtful, peaceful, kind": "هادئة، لطيفة ومتفهمة",
-    "Adventurous, self-assured": "مغامرة وواثقة بالنفس",
-    "Refined, graceful": "راقية وناعمة",
-    "Bright, playful, lively": "مرحة ومليئة بالطاقة",
-    "Classic & timeless": "كلاسيكية وراقية",
-    "Simple & minimal": "بسيطة وهادئة",
-    "Modern & trendy": "عصرية ومواكبة للموضة",
-    "Creative & expressive": "إبداعية ومميزة",
+    "Thoughtful, peaceful, kind": "هادئة ومتزنة",
+    "Adventurous, self-assured": "مغامرة وواثقة بنفسها",
+    "Refined, graceful": "راقية ومتألقة",
+    "Bright, playful, lively": "محبّة للحياة ومفعمة بالنشاط",
+    "Classic & timeless": "تحبّ الأناقة الكلاسيكية",
+    "Simple & minimal": "تفضّل البساطة والهدوء",
+    "Modern & trendy": "تحبّ اللمسات العصرية",
+    "Creative & expressive": "تحبّ الأسلوب المميّز",
     "Polished, traditional style": "أناقة كلاسيكية",
-    "Understated, effortless style": "أسلوب بسيط ومرتب",
-    "Fresh, contemporary style": "ستايل عصري ومتجدد",
-    "Distinctive, playful style": "ستايل جريء ومبتكر",
-    # Common live fragrance-family names (visual only; API values remain unchanged)
+    "Understated, effortless style": "أناقة بسيطة",
+    "Fresh, contemporary style": "ذوق عصري ومتجدّد",
+    "Distinctive, playful style": "أسلوب مبتكر ولافت",
     "Floral": "زهري",
     "Woody": "خشبي",
     "Fresh": "منعش",
@@ -175,7 +185,7 @@ AR = {
     "Amber": "عنبري",
     "Citrus": "حمضي",
     "Fruity": "فاكهي",
-    "Gourmand": "حلوي",
+    "Gourmand": "حلو",
     "Aquatic": "مائي",
     "Musky": "مسكي",
     "Spicy": "حار / توابلي",
@@ -188,151 +198,34 @@ AR = {
     "Bergamot": "برغموت",
     "Patchouli": "باتشولي",
     "Lavender": "لافندر",
-    # Keyboard
-    "RECIPIENT NAME": "اسم الشخص",
-    "RECIPIENT AGE": "عمر الشخص",
-    "SCENTS TO AVOID": "الروائح غير المحبّبة",
+    "RECIPIENT NAME": "اسم صاحبة الهدية",
+    "RECIPIENT AGE": "عمر صاحبة الهدية",
+    "SCENTS TO AVOID": "الروائح غير المفضّلة",
     "MORE DETAILS": "تفاصيل إضافية",
     "CONTACT EMAIL": "البريد الإلكتروني",
     "CONTACT PHONE": "رقم الهاتف",
-    "YOUR PERSONAL MESSAGE": "الرسالة الشخصية",
-    "TYPE HERE": "اكتبوا هون",
-    "Tap the keys below...": "اكتبوا باستخدام الأزرار بالأسفل…",
+    "TYPE HERE": "اكتب هنا",
+    "Tap the keys below...": "اكتب باستخدام لوحة المفاتيح…",
     "CANCEL": "إلغاء",
     "SPACE": "مسافة",
     "DONE ✓": "تم ✓",
-    "Curating their fragrance edit…": "جارٍ اختيار العطور الأنسب…",
-    "Registering your gift…": "جارٍ تسجيل طلب الهدية…",
-    # Errors / notifications
-    "Please enter the recipient's name.": "اكتبوا اسم الشخص قبل المتابعة.",
-    "Age must be between 1 and 120.": "العمر لازم يكون بين ١ و١٢٠.",
-    "Choose one of the two paths to continue.": "اختاروا كيف بدكم نحدّد الذوق.",
-    "Please enter a valid contact email.": "الرجاء إدخال بريد إلكتروني صحيح.",
-    "Write your message or select No message.": "اكتبوا الرسالة أو اختاروا بدون رسالة.",
-    "No perfume selected. Go back to refine your preferences.": "اختاروا عطرًا أو ارجعوا لتعديل الاختيارات.",
-    "Select a fragrance first.": "اختاروا العطر أولًا.",
-    "You can select up to 20 options": "ممكن تختاروا حتى ٢٠ خيارًا",
-    "No matching perfumes are in stock within this budget. Try adjusting the amount or fragrance clues.":
-        "ما لقينا عطورًا متوفرة ضمن الميزانية. جرّبوا تعدّلوا المبلغ أو التفضيلات.",
-    "Loading fragrance families from the published PERFUMIA collection. You may continue without selecting.":
-        "جارٍ تحميل العائلات العطرية من PERFUMIA. ممكن تتابعوا بدون تحديدها.",
-    "Loading fragrance notes from the published PERFUMIA collection. You may continue without selecting.":
-        "جارٍ تحميل النوتات من PERFUMIA. ممكن تتابعوا بدون تحديدها.",
-    "Could not connect to the live PERFUMIA catalog. Check Wi-Fi and Railway, then tap RETRY. You can still continue without a selection.":
-        "تعذّر الاتصال بمجموعة العطور. تأكدوا من الإنترنت ثم اضغطوا إعادة المحاولة. ممكن تكملوا بدون اختيارات.",
-}
-
-
-# Editorial Arabic copy: concise Modern Standard Arabic, comfortable at 7 inches.
-# Backend field names and submitted option VALUES are intentionally unchanged.
-AR.update({
-    "THE GIFT OF A FEELING": "هدية تحمل شعورًا",
-    "A scent for": "عطرٌ يروي",
-    "their story.": "حكايتهم",
-    "Answer a few thoughtful questions and discover a fragrance made meaningful for someone special.":
-        "بضع إجابات بسيطة تقودك إلى عطرٍ يليق بشخصٍ عزيز.",
-    "START GIFT EXPERIENCE": "ابدأ رحلة الهدية",
-    "A PERSONAL PERFUME JOURNEY": "رحلة اختيار العطر",
-    "Who is this gift for?": "لمن هذه الهدية؟",
-    "What are we celebrating?": "ما المناسبة التي نحتفل بها؟",
-    "Choose your budget.": "ما الميزانية المناسبة؟",
-    "Do you know their fragrance taste?": "هل تعرف الذوق العطري للشخص؟",
-    "Which scents do they enjoy?": "أي العائلات العطرية يفضّل؟",
-    "Which fragrance notes do they enjoy?": "ما النفحات العطرية المفضّلة؟",
-    "Describe their personality.": "كيف تصف شخصيته؟",
-    "How would you describe their style?": "ما الأسلوب الأقرب إليه؟",
-    "A little more about them.": "لمسة شخصية أخيرة",
-    "Their fragrance edit.": "عطور اختيرت بعناية",
-    "Let's make it yours.": "لنُكمل تفاصيل الهدية",
-    "Make the gift personal.": "أضف رسالتك الخاصة",
-    "Beautifully saved.": "تم حفظ الطلب بنجاح",
-    "Start with a name. Their age is optional.": "أدخل اسم الشخص. يمكنك ترك العمر فارغًا.",
-    "Select a moment, or skip if there's no special occasion.": "اختر المناسبة، أو تابع دون تحديدها.",
-    "A comfortable maximum for the perfume itself.": "حدّد الحد الأعلى لسعر العطر.",
-    "Two paths, one beautifully personal gift.": "اختر ما إذا كنت تعرف العطور التي يفضّلها.",
-    "Choose fragrance families they enjoy from our live collection.":
-        "اختر من العائلات العطرية المتوفرة في مجموعتنا.",
-    "Choose any notes you know they enjoy. Optional.": "اختر النفحات التي تعرف أنه يفضّلها. هذا السؤال اختياري.",
-    "Optional · A thoughtful clue, not a known scent preference.":
-        "معلومة اختيارية تساعدنا دون افتراض ذوقه العطري.",
-    "This detail helps us personalize the recommendations.": "هذه المعلومة تساعدنا على اقتراح خيارات أقرب إليه.",
-    "Optional touches help shape the perfect suggestion.": "أضف أي معلومة قد تساعدنا في الاختيار، إن رغبت.",
-    "Up to three real suggestions from the live collection.": "حتى ثلاثة عطور فعلية من المجموعة المتوفرة.",
-    "A contact email is needed to save your order.": "يرجى إدخال البريد الإلكتروني لحفظ الطلب.",
-    "Personal note or no message — the choice is yours.": "اختر رسالة مكتوبة، أو تابع دون رسالة.",
-    "Every story": "لكل عطر",
-    "begins with someone.": "حكايةٌ خاصة",
-    "Celebrate the": "لحظاتٌ تستحق",
-    "little things.": "أن نحتفل بها",
-    "A beautiful choice,": "اختيارٌ جميل",
-    "at your price.": "يناسب ميزانيتك",
-    "Know their scent": "ذوقه العطري",
-    "or explore it?": "نعرفه أو نكتشفه",
-    "Follow their": "لنكتشف عالم",
-    "fragrance world.": "العطور المفضّلة",
-    "It's all in": "جمال العطر",
-    "the notes.": "في نفحاته",
-    "Capture their": "لمساتٌ تعبّر",
-    "personality.": "عن شخصيته",
-    "Their signature": "أسلوبٌ يُشبه",
-    "sense of style.": "شخصيته",
-    "The most personal": "التفاصيل الصغيرة",
-    "details matter.": "تصنع الفرق",
-    "Curated with": "اقتراحات منتقاة",
-    "care, just for you.": "بعناية لك",
-    "The finishing": "اللمسات",
-    "touches.": "الأخيرة",
-    "Make it": "اجعلها",
-    "personal.": "هديةً خاصة",
-    "Your gift story": "بداية حكاية",
-    "beautifully begins.": "هدية جميلة",
-    "CONTINUE · OPTIONAL": "متابعة · اختياري",
-    "CONTINUE": "متابعة",
-    "←  BACK": "رجوع",
-    "RECIPIENT NAME  *": "اسم مُستلِم الهدية *",
-    "AGE (OPTIONAL)": "العمر · اختياري",
-    "Tap to enter the name": "اضغط لإدخال الاسم",
-    "You can leave this blank": "يمكن ترك هذا الحقل فارغًا",
-    "Birthday": "عيد ميلاد",
-    "Anniversary": "ذكرى سنوية",
-    "Thank you": "شكر وتقدير",
-    "Just because": "هدية بلا مناسبة",
-    "A day worth celebrating": "يوم يستحق الاحتفال",
-    "A meaningful moment": "لحظة لا تُنسى",
-    "A thoughtful gesture": "لفتة تعبّر عن الامتنان",
-    "A lovely surprise": "مفاجأة من القلب",
-    "I know their taste": "أعرف ذوقه العطري",
-    "Scents and notes they enjoy": "أعرف الروائح التي يفضّلها",
-    "Help me discover": "ساعدني على اكتشافه",
-    "Let personality guide us": "نبدأ من شخصيته وأسلوبه",
-    "Calm & gentle": "هادئ ولطيف",
-    "Bold & confident": "جريء وواثق",
-    "Elegant & sophisticated": "أنيق وراقٍ",
-    "Cheerful & energetic": "مرح ومفعم بالحيوية",
-    "Thoughtful, peaceful, kind": "رقيق ومتزن",
-    "Adventurous, self-assured": "مغامر وواثق من نفسه",
-    "Refined, graceful": "يحب الأناقة والرقي",
-    "Bright, playful, lively": "مشرق ومحب للحياة",
-    "Classic & timeless": "كلاسيكي لا يتغيّر",
-    "Simple & minimal": "بسيط وهادئ",
-    "Modern & trendy": "عصري ومتجدّد",
-    "Creative & expressive": "مبدع ومميّز",
-    "Please enter the recipient's name.": "يرجى إدخال اسم الشخص أولًا.",
-    "Choose one of the two paths to continue.": "اختر طريقة التعرّف إلى ذوقه أولًا.",
-    "No matching perfumes are in stock within this budget. Try adjusting the amount or fragrance clues.":
-        "لا تتوفر عطور مطابقة ضمن الميزانية الحالية. عدّل المبلغ أو خياراتك.",
-    "TYPE HERE": "اكتب هنا",
-    "DONE ✓": "تم ✓",
-    "Tap the keys below...": "اكتب باستخدام لوحة المفاتيح…",
-    "Saved successfully. Payment has not been made yet.": "تم حفظ الطلب، ولم تُستكمل عملية الدفع بعد.",
-})
-
-
-AR.update({
-    "BROWSE THE COLLECTION": "تصفّح العطور",
-    "Explore our fragrances": "تصفّح مجموعتنا العطرية",
-    "Real perfumes from our collection. Stock status is shown on each card.":
-        "عطور مجموعتنا الحقيقية مع توضيح المتوفر وغير المتوفر.",
+    "Curating their fragrance edit…": "جارٍ اختيار العطور المناسبة…",
+    "Registering your gift…": "جارٍ إنشاء طلب الهدية…",
+    "Please enter the recipient's name.": "اكتب اسم صاحبة الهدية للمتابعة",
+    "Age must be between 1 and 120.": "يجب أن يكون العمر بين ١ و١٢٠.",
+    "Choose one of the two paths to continue.": "اختر طريقة التعرّف إلى الذوق العطري.",
+    "Please enter a valid contact email.": "يرجى إدخال بريد إلكتروني صحيح.",
+    "Write your message or select No message.": "اكتب رسالة، أو اختر المتابعة دون رسالة.",
+    "No perfume selected. Go back to refine your preferences.": "اختر عطرًا، أو ارجع لتعديل اختياراتك.",
+    "Select a fragrance first.": "يرجى اختيار العطر أولًا.",
+    "You can select up to 20 options": "يمكنك اختيار حتى ٢٠ خيارًا.",
+    "No matching perfumes are in stock within this budget. Try adjusting the amount or fragrance clues.": "لا توجد عطور متوفرة تناسب الميزانية والاختيارات. جرّب تعديلها.",
+    "Loading fragrance families from the published PERFUMIA collection. You may continue without selecting.": "جارٍ تحميل العائلات العطرية من PERFUMIA. ممكن تتابعوا بدون تحديدها.",
+    "Loading fragrance notes from the published PERFUMIA collection. You may continue without selecting.": "جارٍ تحميل النوتات من PERFUMIA. ممكن تتابعوا بدون تحديدها.",
+    "Could not connect to the live PERFUMIA catalog. Check Wi-Fi and Railway, then tap RETRY. You can still continue without a selection.": "تعذّر الاتصال بمجموعة العطور. تأكدوا من الإنترنت ثم اضغطوا إعادة المحاولة. ممكن تكملوا بدون اختيارات.",
+    "BROWSE THE COLLECTION": "تصفّح مجموعة العطور",
+    "Explore our fragrances": "اكتشف مجموعة العطور",
+    "Real perfumes from our collection. Stock status is shown on each card.": "تصفّح عطورنا، وتحقق من توفر كل عطر في المخزون.",
     "PERFUME COLLECTION": "مجموعة العطور",
     "Discover the": "عطور مميزة",
     "fragrance edit.": "لكل حكاية",
@@ -340,31 +233,13 @@ AR.update({
     "IN STOCK": "متوفر",
     "OUT OF STOCK": "غير متوفر",
     "BACK": "رجوع",
-    "PREV": "السابق",
-    "MORE": "التالي",
-    "RETRY LIVE CATALOG": "إعادة تحميل العطور",
-    "Loading perfumes from the published PERFUMIA API…": "جارٍ تحميل العطور من السيرفر…",
-    "Cannot load perfumes. Check the Railway connection and retry.":
-        "تعذّر تحميل العطور. تأكد من الاتصال وأعد المحاولة.",
-    "The published API returned no active perfumes. Check the Railway deployment and its database.":
-        "لم يُرجع السيرفر أي عطور نشطة. تحقّق من نشر Railway وقاعدة بياناته.",
-    "START GIFT EXPERIENCE": "ابدأ تجربة الهدية",
-    "ADD GIFT MESSAGE": "إضافة رسالة",
-    "CREATE ORDER": "إنشاء الطلب",
-    "NEW EXPERIENCE": "تجربة جديدة",
-    "CHANGE BUDGET": "تغيير الميزانية",
-    "PERSONALIZE": "تخصيص الهدية",
-    "FIND THEIR SCENT": "اعرض العطور المناسبة",
-    "HELP ME DISCOVER": "ساعدني في الاختيار",
-    "RETRY": "تحديث",
+    "Loading perfumes from the published PERFUMIA API…": "جارٍ تحميل العطور من الخادم…",
+    "Cannot load perfumes. Check the Railway connection and retry.": "تعذّر تحميل العطور. تحقق من الاتصال وأعد المحاولة.",
+    "The published API returned no active perfumes. Check the Railway deployment and its database.": "لم يعرض الخادم أي عطور نشطة. تحقق من قاعدة بيانات الإنتاج.",
     "Fruity Amber": "فاكهي عنبري",
     "Fruity Gourmand": "فاكهي حلو",
     "Floral Fruity": "زهري فاكهي",
     "Floral Amber": "زهري عنبري",
-    "Fruity": "فاكهي",
-    "Floral": "زهري",
-    "Amber": "عنبري",
-    "Gourmand": "حلو",
     "citrus": "حمضيات",
     "fruits": "فواكه",
     "amber": "عنبر",
@@ -376,49 +251,102 @@ AR.update({
     "candy": "حلوى",
     "jasmine": "ياسمين",
     "wood": "خشب",
-    "PERFUMIA": "PERFUMIA",
-    "SCENTS TO AVOID (OPTIONAL)": "روائح غير مفضّلة · اختياري",
-    "ONE LAST DETAIL (OPTIONAL)": "تفاصيل إضافية · اختياري",
-    "ANYTHING ELSE ABOUT THEM? (OPTIONAL)": "أي معلومات إضافية؟ · اختياري",
-    "CONTACT EMAIL  *": "البريد الإلكتروني *",
-    "PHONE (OPTIONAL)": "الهاتف · اختياري",
-    "YOUR PERSONAL MESSAGE": "رسالتك الخاصة",
-    "Tap to write your message": "اضغط لكتابة الرسالة",
-    "RECIPIENT NAME  *": "اسم الشخص *",
-    "A PERSONAL PERFUME JOURNEY": "رحلة لاختيار عطر مميز",
-    "HOW WOULD YOU LIKE TO PERSONALIZE IT?": "كيف ترغب بتخصيص الهدية؟",
-    "WRITTEN NOTE": "رسالة مكتوبة",
-    "NO MESSAGE": "بدون رسالة",
-    "YOUR SCENT": "العطر المختار",
-    "ORDER RESERVES STOCK · PAYMENT NOT YET COMPLETED": "إنشاء الطلب يحجز المخزون، ولا يُعدّ دفعًا.",
-    "ORDER NUMBER": "رقم الطلب",
-})
-
+    "Could not connect to Railway": "تعذّر الاتصال بالخادم",
+    "THOUGHTFULLY YOURS": "THOUGHTFULLY YOURS",
+    "THE EXPERIENCE": "رحلة الهدية",
+    "AI-POWERED MATCHES": "ترشيحات مختارة بالذكاء الاصطناعي",
+    "RULE-BASED MATCHES": "ترشيحات بنظام المطابقة",
+}
 
 def has_arabic(value: str) -> bool:
-    return any("\u0600" <= c <= "\u06ff" for c in value)
+    return any("\u0600" <= ch <= "\u06ff" for ch in str(value))
 
 
 def tr(value: str, language: str | None = None) -> str:
+    """Translate visual copy only. The API always receives English source values."""
     if language is None:
         language = LANG
     if language != "ar":
         return value
+    value = str(value)
     if value in AR:
         return AR[value]
-    match = re.fullmatch(r"(\d+) perfumes  ·  (\d+) in stock", value)
-    if match:
-        return f"إجمالي العطور: {match.group(1)} · المتوفر: {match.group(2)}"
+    m = re.fullmatch(r"(\d+) perfumes\s*·\s*(\d+) in stock", value)
+    if m:
+        return f"إجمالي العطور {m.group(1)}، والمتوفر {m.group(2)}"
+    m = re.fullmatch(r"Catalog:\s*(\d+)\s*·\s*In stock:\s*(\d+)", value)
+    if m:
+        return f"إجمالي العطور {m.group(1)}، والمتوفر {m.group(2)}"
     if value.startswith("STEP  "):
-        return "الخطوة " + value.split("STEP", 1)[1].strip()
-    match = re.fullmatch(r"Live collection · (\d+) available perfumes", value)
-    if match:
-        return f"العطور المتوفرة الآن: {match.group(1)}"
-    match = re.fullmatch(r"(\d+) selected\s*·\s*page\s*(\d+)\s*/\s*(\d+)", value)
-    if match:
-        return f"المحدّد: {match.group(1)} · الصفحة {match.group(2)} من {match.group(3)}"
+        numbers = re.findall(r"\d+", value)
+        return f"الخطوة {int(numbers[0])} من {int(numbers[1])}" if len(numbers) >= 2 else "الخطوة التالية"
+    m = re.fullmatch(r"Live collection · (\d+) available perfumes", value)
+    if m:
+        return f"العطور المتوفرة الآن: {m.group(1)}"
+    m = re.fullmatch(r"(\d+) selected\s*·\s*page\s*(\d+)\s*/\s*(\d+)", value)
+    if m:
+        return f"المحدّد {m.group(1)}، الصفحة {m.group(2)} من {m.group(3)}"
     if value.startswith("Railway returned "):
-        return "لم يُرجع السيرفر عطورًا نشطة. راجع إعدادات Railway وقاعدة البيانات."
+        return "لم يُرجع السيرفر عطورًا نشطة. راجع إعدادات Railway وقاعدة بيانات الإنتاج."
     if value.startswith("Our ") and "do not have" in value:
-        return "لا توجد بيانات لهذه الخيارات بعد. يمكنك المتابعة دون اختيار."
+        return "لا توجد بيانات لهذه الخيارات الآن. يمكنك المتابعة دون اختيار."
     return value
+
+
+# Directionality controls used only when *painting* Arabic text.
+# RLM is a strong RTL character. Putting it after trailing neutral marks
+# (… , : -) keeps those marks at the visual END of the Arabic sentence.
+# The controls are never added to API payloads or stored keyboard values.
+RLM = "\u200f"
+
+
+def paint_text(value: str, language: str | None = None) -> str:
+    """Return a correctly anchored RTL paragraph for Qt's QPainter.drawText.
+
+    Calls display_text first, then wraps only Arabic in strong RTL markers.
+    Qt on some Raspberry Pi distributions otherwise displays a trailing
+    ellipsis at the *start* of a right-aligned Arabic paragraph.
+    """
+    localized = display_text(str(value), language)
+    if (language or LANG) != "ar" or not has_arabic(localized):
+        return localized
+    return RLM + localized.strip(RLM) + RLM
+
+
+def display_text(value: str, language: str | None = None) -> str:
+    """Return localized UI copy with safe punctuation for an RTL Qt paragraph.
+
+    Does not modify canonical API payloads or touch keyboard input.
+    The painter controls the base direction independently of alignment.
+    """
+    localized = tr(value, language)
+    if (language or LANG) != "ar" or not has_arabic(localized):
+        return localized
+    # Normalize ASCII three-dot loading indicators to a SINGLE Unicode
+    # ellipsis. An old expression removed only the final dot in "...",
+    # leaving ".." that appeared at the wrong side on RTL screens.
+    localized = re.sub(r"\s*\.{2,}\s*$", "…", localized)
+    # Avoid an unnecessary trailing Latin full stop in ordinary Arabic copy,
+    # but retain genuine ellipses and Arabic punctuation.
+    localized = re.sub(r"\s*[.·]\s*$", "", localized)
+    return localized.replace(" · ", "، ")
+
+
+# Full standard Arabic typing rows, arranged right-to-left on the touch screen.
+# The ligature «لا» is intentionally a single touch target that inserts two chars.
+ARABIC_KEYBOARD_ROWS = (
+    ("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
+    ("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
+    ("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "ذ"),
+)
+
+
+def keyboard_rows(language: str, *, symbols: bool = False, numeric: bool = False):
+    """Rows in insertion order; display as RTL only for Arabic letter rows."""
+    if numeric:
+        return (tuple("1234567890"),)
+    if symbols:
+        return (tuple("1234567890"), tuple("@.-_/:;!?+"), tuple("#$%&*()'\"="))
+    if language == "ar":
+        return ARABIC_KEYBOARD_ROWS
+    return (tuple("qwertyuiop"), tuple("asdfghjkl"), tuple("zxcvbnm"))

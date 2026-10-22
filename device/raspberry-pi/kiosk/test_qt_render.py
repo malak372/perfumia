@@ -58,9 +58,31 @@ class KioskOffscreenSmokeTest(unittest.TestCase):
                     w._paint_failure = ''
                     w.render(target)
                     self.assertFalse(w._paint_failure, f'{stage}: {w._paint_failure}')
+                    targets = {action: rect for rect, action in w.hitboxes}
+                    if stage == 'welcome':
+                        self.assertEqual(targets['begin'].x() > 500, language == 'ar')
+                        self.assertEqual(targets['open_catalog'].x() > 500, language == 'ar')
+                    if stage == 'recipient':
+                        self.assertEqual(targets['back'].x() > 800, language == 'ar')
+                        self.assertEqual(targets['next'].x() < 500, language == 'ar')
+                    if stage == 'occasion':
+                        birthday = targets['choose:occasion:Birthday'].x()
+                        anniversary = targets['choose:occasion:Anniversary'].x()
+                        self.assertEqual(birthday > anniversary, language == 'ar')
             w.stage = 'recipient'
             w.editor = 'name'
+            w.keyboard_lang = language
+            w.keyboard_symbols = False
             w._paint_failure = ''
             w.render(target)
             self.assertFalse(w._paint_failure)
+            if language == 'ar':
+                hits = {action: rect for rect, action in w.hitboxes}
+                self.assertIn('kb:key:ض', hits)
+                self.assertIn('kb:key:د', hits)
+                self.assertIn('kb:key:ئ', hits)
+                self.assertIn('kb:key:لا', hits)
+                self.assertGreater(hits['kb:key:ض'].x(), hits['kb:key:د'].x())
+                self.assertIn('kb:ar_comma', hits)
+                self.assertIn('kb:ar_question', hits)
         w.close()

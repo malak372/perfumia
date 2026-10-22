@@ -98,10 +98,11 @@ export class PersonalizationService {
 
     if (
       input.type !== 'TEXT' &&
+      input.type !== 'VOICE' &&
       cleanText
     ) {
       throw new BadRequestException(
-        'messageText is only allowed when giftMessageType is TEXT',
+        'messageText is allowed with TEXT or VOICE personalization',
       );
     }
 

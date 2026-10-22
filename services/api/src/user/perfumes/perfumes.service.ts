@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { StorageService } from '../../storage/storage.service.js';
+import { GiftMessageAiService } from '../personalization/gift-message-ai.service.js';
 
 /**
  * Provides perfume catalog queries enriched with inventory availability and storage-backed image URLs.
@@ -15,7 +16,24 @@ export class PerfumesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly translations: GiftMessageAiService,
   ) {}
+
+  private readonly arabicCache = new Map<string, { until: number; translation: string | null; source: string }>();
+
+  async getArabicDescription(id: string) {
+    const perfume = await this.prisma.db.orm.public.Perfume.first({ id, active: true });
+    if (!perfume) throw new NotFoundException('Perfume not found');
+    const original = String(perfume.description || '').trim();
+    if (!original) return { descriptionAr: null, source: 'ORIGINAL' };
+    const key = `${id}:${original}`;
+    const cached = this.arabicCache.get(key);
+    if (cached && cached.until > Date.now()) return { descriptionAr: cached.translation, source: cached.source };
+    const translated = await this.translations.translatePerfumeDescription(original);
+    if (this.arabicCache.size >= 128) this.arabicCache.delete(this.arabicCache.keys().next().value!);
+    this.arabicCache.set(key, { until: Date.now() + 60*60*1000, translation: translated.descriptionAr, source: translated.source });
+    return { descriptionAr: translated.descriptionAr, source: translated.source };
+  }
 
   /**
    * Resolves a perfume image path into the URL returned to clients.

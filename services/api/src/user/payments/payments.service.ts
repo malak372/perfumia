@@ -339,6 +339,83 @@ export class PaymentsService {
     };
   }
 
+  /** Hosted Stripe checkout for a kiosk: the Pi never handles card numbers.
+   * Guest authorization remains guarded by the original preference token.
+   * Payment confirmation comes ONLY from the signed Stripe webhook.
+   */
+  async createKioskCheckout(user: any | null, orderId: string, guestToken?: string) {
+    const order = await this.prisma.db.orm.public.Order.first({ id: orderId });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.userId) {
+      if (!user || user.id !== order.userId) throw new NotFoundException('Order not found');
+    } else {
+      await this.guestAccess.assertPreferenceToken(order.preferenceId, guestToken);
+    }
+    if (order.status !== 'PENDING_PAYMENT') {
+      throw new BadRequestException('Order is not awaiting payment');
+    }
+    const secret = this.config.get<string>('STRIPE_SECRET_KEY');
+    if (!secret) throw new BadRequestException('Stripe is not configured on the server');
+
+    // Do not create a second checkout for an order with an existing PaymentIntent.
+    const attempts = await this.prisma.db.orm.public.Payment.where({orderId}).all();
+    for (const p of attempts as any[]) {
+      if (!['PENDING', 'PROCESSING'].includes(p.status)) continue;
+      if (p.stripeCheckoutSessionId) {
+        const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(p.stripeCheckoutSessionId)}`,
+          { headers: { Authorization: `Bearer ${secret}` } });
+        const session = await res.json() as any;
+        if (res.ok && session.status === 'open' && typeof session.url === 'string') {
+          return { url: session.url, paymentId: p.id, status: 'PENDING' };
+        }
+      } else if (p.stripePaymentIntentId) {
+        throw new BadRequestException('This order already has a PaymentIntent. Finish or cancel that payment first.');
+      }
+    }
+
+    const amount = Math.round(money(order.unitPrice) * 100);
+    if (!Number.isSafeInteger(amount) || amount < 50) {
+      throw new BadRequestException('Invalid Stripe checkout amount');
+    }
+    const payment = await this.prisma.db.orm.public.Payment.create({
+      userId: user?.id ?? order.userId ?? null,
+      orderId: order.id, provider: 'STRIPE', amount: order.unitPrice,
+      currency: 'USD', status: 'PENDING',
+    });
+    const origin = (this.config.get<string>('PUBLIC_API_URL') ||
+                    this.config.get<string>('API_PUBLIC_URL') ||
+                    'https://perfumia-production.up.railway.app').replace(/\/$/, '');
+    if (!origin.startsWith('https://')) throw new BadRequestException('PUBLIC_API_URL must be HTTPS');
+    const form = new URLSearchParams();
+    form.set('mode', 'payment');
+    form.set('success_url', `${origin}/user/payments/kiosk-return?status=completed`);
+    form.set('cancel_url', `${origin}/user/payments/kiosk-return?status=cancelled`);
+    form.set('client_reference_id', order.id);
+    form.set('line_items[0][price_data][currency]', 'usd');
+    form.set('line_items[0][price_data][unit_amount]', String(amount));
+    form.set('line_items[0][price_data][product_data][name]', `PERFUMIA gift ${order.orderNumber}`);
+    form.set('line_items[0][quantity]', '1');
+    form.set('payment_intent_data[metadata][orderId]', order.id);
+    form.set('payment_intent_data[metadata][paymentId]', payment.id);
+    form.set('payment_intent_data[metadata][orderNumber]', order.orderNumber);
+    form.set('metadata[paymentId]', payment.id);
+    const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/x-www-form-urlencoded',
+        'Idempotency-Key': `perfumia:kiosk-checkout:${payment.id}` },
+      body: form,
+    });
+    const session = await response.json() as any;
+    if (!response.ok || typeof session.url !== 'string' || !session.id) {
+      await this.prisma.db.orm.public.Payment.where({ id: payment.id }).update({ status: 'FAILED' });
+      throw new BadRequestException(session?.error?.message || 'Unable to start Stripe checkout');
+    }
+    await this.prisma.db.orm.public.Payment.where({ id: payment.id }).update({
+      stripeCheckoutSessionId: session.id,
+    });
+    return { url: session.url, paymentId: payment.id, status: 'PENDING' };
+  }
+
   /**
    * Returns payment history owned by the authenticated user.
    */
@@ -593,11 +670,28 @@ export class PaymentsService {
       };
     }
 
-    const payment =
+    let payment =
       await this.prisma.db.orm.public.Payment.first({
         stripePaymentIntentId:
           paymentIntentId,
       });
+
+    // Stripe Checkout creates its PaymentIntent *after* the session. Bind it
+    // to our pre-authorized pending Payment using metadata set on the server.
+    if (!payment && typeof object?.metadata?.paymentId === 'string' &&
+        type.startsWith('payment_intent.')) {
+      const pending = await this.prisma.db.orm.public.Payment.first({
+        id: object.metadata.paymentId,
+      });
+      if (pending && !pending.stripePaymentIntentId &&
+          pending.orderId === object.metadata.orderId &&
+          money(pending.amount) * 100 === object.amount &&
+          object.currency === 'usd') {
+        payment = await this.prisma.db.orm.public.Payment.where({ id: pending.id }).update({
+          stripePaymentIntentId: paymentIntentId,
+        });
+      }
+    }
 
     if (!payment) {
       return {

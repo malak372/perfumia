@@ -9,6 +9,8 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
+from pathlib import Path
 import urllib.request
 from typing import Any
 
@@ -31,7 +33,7 @@ def api_origin() -> str:
 
 
 def _request(path: str, *, method: str = "GET", data: dict[str, Any] | None = None,
-             guest_token: str | None = None) -> Any:
+             guest_token: str | None = None, timeout_seconds: int = 17) -> Any:
     if not path.startswith("/") or path.startswith("//"):
         raise ValueError("Invalid API path")
     headers = {"Accept": "application/json", "User-Agent": "PERFUMIA-RaspberryPi/2.0"}
@@ -44,7 +46,7 @@ def _request(path: str, *, method: str = "GET", data: dict[str, Any] | None = No
         headers["x-guest-token"] = guest_token
     req = urllib.request.Request(api_origin() + path, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=17) as response:
+        with urllib.request.urlopen(req, timeout=timeout_seconds) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ApiError("The server returned an unexpectedly large response.")
@@ -145,6 +147,35 @@ def recommend(*, name: str, age: str, occasion: str, budget: int,
     return result
 
 
+def suggest_gift_message(*, recipient_name: str, occasion: str, language: str,
+                         recipient_age: str = "", personality: str = "", personal_style: str = "",
+                         details: str = "", families: list[str] | None = None,
+                         notes: list[str] | None = None, selected_perfume: str = "") -> dict:
+    """Actual server AI attempt; source reports AI or TEMPLATE (never guess)."""
+    payload = {
+        "recipientName": recipient_name.strip()[:80],
+        "occasion": occasion if occasion in ("Birthday", "Anniversary", "Thank you", "Just because") else "",
+        "language": language if language in ("ar", "en") else "en",
+        "personality": personality,
+        "personalStyle": personal_style,
+        "personalDetails": details.strip()[:250],
+        "fragranceFamilies": (families or [])[:10],
+        "fragranceNotes": (notes or [])[:12],
+        "selectedPerfumeName": selected_perfume[:100],
+    }
+    if recipient_age.isdigit() and 1 <= int(recipient_age) <= 120:
+        payload["recipientAge"] = int(recipient_age)
+    # Gift copy may try two providers with 10s each; allow a bounded reply.
+    result = _request("/user/personalization/suggest-message", method="POST", data=payload,
+                      timeout_seconds=28)
+    if not isinstance(result, dict) or result.get("source") not in ("AI", "TEMPLATE"):
+        raise ApiError("Gift message suggestion response is invalid")
+    value = result.get("message")
+    if not isinstance(value, str) or not value.strip() or len(value) > 1000:
+        raise ApiError("Gift message suggestion is empty")
+    return result
+
+
 def create_order(result: dict, perfume_id: str, email: str, phone: str,
                  message_type: str, message: str) -> dict:
     """Creates a REAL order with source KIOSK; the server reserves stock.
@@ -153,10 +184,10 @@ def create_order(result: dict, perfume_id: str, email: str, phone: str,
     """
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()):
         raise ApiError("A valid contact email is required for guest orders.")
-    if message_type not in ("NONE", "TEXT"):
-        raise ApiError("Select a text note or no message on this kiosk.")
-    if message_type == "TEXT" and not message.strip():
-        raise ApiError("Write a gift message or select No message.")
+    if message_type not in ("TEXT", "VOICE"):
+        raise ApiError("Select a written greeting or a greeting with voice.")
+    if not message.strip():
+        raise ApiError("Write a gift message or keep the suggested greeting.")
     if len(message) > 1000 or len(phone) > 30:
         raise ApiError("The message or phone number is too long.")
     if perfume_id not in [item.get("perfume", {}).get("id") for item in result.get("recommendations", []) if isinstance(item, dict)]:
@@ -174,9 +205,63 @@ def create_order(result: dict, perfume_id: str, email: str, phone: str,
     }
     if phone.strip():
         payload["contactPhone"] = phone.strip()
-    if message_type == "TEXT":
-        payload["messageText"] = message.strip()
+    payload["messageText"] = message.strip()
     value = _request("/user/orders", method="POST", data=payload, guest_token=token)
     if not isinstance(value, dict) or not value.get("orderNumber"):
         raise ApiError("The server returned an incomplete order confirmation.")
     return value
+
+
+def create_kiosk_checkout(order: dict, guest_token: str) -> dict:
+    order_id = str(order.get("id") or "")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", order_id):
+        raise ApiError("No valid order ID for payment")
+    response = _request(f"/user/payments/orders/{order_id}/kiosk-checkout",
+                        method="POST", guest_token=guest_token)
+    url = response.get("url") if isinstance(response, dict) else None
+    if not isinstance(url, str) or not url.startswith("https://checkout.stripe.com/"):
+        raise ApiError("Stripe did not provide a hosted checkout page")
+    return response
+
+
+def track_order(tracking_path: str) -> dict:
+    if not re.fullmatch(r"/track/[0-9a-fA-F-]{36}", tracking_path):
+        raise ApiError("Invalid order-tracking path")
+    result = _request(tracking_path)
+    if not isinstance(result, dict) or not result.get("orderNumber"):
+        raise ApiError("Order tracking is unavailable")
+    return result
+
+
+def upload_voice(order_id: str, guest_token: str, wav_file: str) -> dict:
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", order_id):
+        raise ApiError("Invalid order ID")
+    blob = Path(wav_file).read_bytes()
+    if not blob or len(blob) > 10 * 1024 * 1024:
+        raise ApiError("Voice recording must be 10MB or smaller")
+    boundary = "----PerfumiaKioskVoiceUpload7b"
+    data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"message.wav\"\r\n"
+            "Content-Type: audio/wav\r\n\r\n").encode() + blob + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        api_origin() + f"/user/orders/{order_id}/personalization/voice",
+        data=data, method="POST",
+        headers={"Accept":"application/json", "Content-Type": f"multipart/form-data; boundary={boundary}",
+                 "x-guest-token": guest_token, "User-Agent": "PERFUMIA-RaspberryPi/2.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as response:
+            answer = response.read(32768)
+            return json.loads(answer.decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise ApiError(f"Voice upload rejected by server (HTTP {e.code})") from e
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ApiError("Could not upload voice. Check microphone/network and retry.") from e
+
+
+def get_arabic_description(perfume_id: str) -> dict:
+    """AI translation of stored admin description; never fabricate offline copy."""
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(perfume_id)):
+        raise ApiError("Invalid perfume identifier")
+    result = _request(f"/user/perfumes/{perfume_id}/description/ar", timeout_seconds=27)
+    if not isinstance(result, dict) or result.get("source") not in ("AI", "ORIGINAL"):
+        raise ApiError("The translation service returned an invalid response")
+    return result

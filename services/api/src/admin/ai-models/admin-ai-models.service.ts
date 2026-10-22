@@ -49,6 +49,9 @@ export class AdminAiModelsService {
     async create(
         dto: CreateAdminAiModelDto,
     ) {
+        if (!['GOOGLE', 'OPENROUTER'].includes(dto.provider)) {
+            throw new BadRequestException('Only GOOGLE and OPENROUTER providers are supported');
+        }
         const name =
             this.normalizeRequiredString(
                 dto.name,
@@ -114,6 +117,12 @@ export class AdminAiModelsService {
     ) {
         let models =
             await this.prisma.db.orm.public.AiModel.all();
+
+        // Legacy provider rows stay in the database but are not selectable:
+        // only Google and OpenRouter are supported by PERFUMIA runtime.
+        models = models.filter((model) =>
+            model.provider === 'GOOGLE' || model.provider === 'OPENROUTER',
+        );
 
         if (query.provider) {
             models =
@@ -241,6 +250,10 @@ export class AdminAiModelsService {
         const provider =
             dto.provider ??
             existing.provider;
+
+        if (!['GOOGLE', 'OPENROUTER'].includes(provider)) {
+            throw new BadRequestException('Only GOOGLE and OPENROUTER providers are supported');
+        }
 
         const modelIdentifier =
             dto.modelIdentifier !==
@@ -398,9 +411,10 @@ export class AdminAiModelsService {
     async enable(
         id: string,
     ) {
-        await this.ensureExists(
-            id,
-        );
+        const model = await this.ensureExists(id);
+        if (!['GOOGLE', 'OPENROUTER'].includes(model.provider)) {
+            throw new BadRequestException('Only GOOGLE and OPENROUTER providers can be enabled');
+        }
 
         const updated =
             await this.prisma.db.orm.public.AiModel
