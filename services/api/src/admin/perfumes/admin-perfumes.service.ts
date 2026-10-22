@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 
 import { randomBytes } from 'node:crypto';
+import { PerfumeArabicService } from '../../user/perfumes/perfume-arabic.service.js';
 
 import type {
     Numeric,
@@ -54,6 +55,7 @@ export class AdminPerfumesService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly storage: StorageService,
+        private readonly arabic: PerfumeArabicService,
     ) { }
 
     /**
@@ -71,6 +73,11 @@ export class AdminPerfumesService {
                 ).publicUrl
                 : null,
         };
+    }
+
+    /** Generate and persist a translation of the saved English text (admin only). */
+    async generateArabicDescription(id: string) {
+        return this.arabic.generate(id);
     }
 
     /**
@@ -171,9 +178,15 @@ export class AdminPerfumesService {
                 active: true,
             });
 
+        let translationWarning: string | null = null;
+        if (String(perfume.description || '').trim()) {
+            try { await this.arabic.generate(perfume.id); }
+            catch { translationWarning = 'Arabic translation is not ready yet. Use Generate Arabic to retry.'; }
+        }
         return {
             success: true,
-            perfume: this.withImage(perfume),
+            perfume: this.arabic.attach(this.withImage(perfume), await this.arabic.all()),
+            translationWarning,
         };
     }
 
@@ -358,6 +371,8 @@ export class AdminPerfumesService {
                 start + limit,
             );
 
+        const storedArabic = await this.arabic.all();
+
         return {
             success: true,
 
@@ -381,7 +396,7 @@ export class AdminPerfumesService {
 
             perfumes:
                 paginated.map(
-                    (perfume) => this.withImage(perfume),
+                    (perfume) => this.arabic.attach(this.withImage(perfume), storedArabic),
                 ),
         };
     }
@@ -695,9 +710,15 @@ export class AdminPerfumesService {
             );
         }
 
+        let translationWarning: string | null = null;
+        if (dto.description !== undefined && String(perfume.description || '').trim()) {
+            try { await this.arabic.generate(id); }
+            catch { translationWarning = 'Arabic translation is not ready yet. Use Generate Arabic to retry.'; }
+        }
         return {
             success: true,
-            perfume: this.withImage(perfume),
+            perfume: this.arabic.attach(this.withImage(perfume), await this.arabic.all()),
+            translationWarning,
         };
     }
 

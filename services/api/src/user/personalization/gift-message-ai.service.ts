@@ -112,9 +112,15 @@ export class GiftMessageAiService {
       const all = await this.prisma.db.orm.public.AiModel.where({ enabled: true }).all();
       models = all.filter((model: any) => ['GOOGLE', 'OPENROUTER'].includes(String(model.provider)) &&
         ['TEXT_GENERATION', 'PERFUME_RECOMMENDATION'].includes(String(model.purpose)))
-        .sort((a: any, b: any) => (a.purpose === 'TEXT_GENERATION' ? 0 : 1) -
-          (b.purpose === 'TEXT_GENERATION' ? 0 : 1) || a.priority - b.priority)
-        .slice(0, 6);
+        .filter((model: any) => model.provider === 'GOOGLE'
+          ? Boolean(process.env['GOOGLE_AI_API_KEY'] || process.env['GEMINI_API_KEY'])
+          : Boolean(process.env['OPENROUTER_API_KEY']))
+        .sort((a: any, b: any) => {
+          const speed = (m: any) => /flash[-_]lite|(?:^|[\/_-])mini(?:$|[\/_-])/.test(String(m.modelIdentifier).toLowerCase()) ? 0 :
+            /flash|instant|haiku/i.test(String(m.modelIdentifier)) ? 1 : 2;
+          return speed(a) - speed(b) || (a.purpose === 'TEXT_GENERATION' ? 0 : 1) -
+            (b.purpose === 'TEXT_GENERATION' ? 0 : 1) || Number(a.priority) - Number(b.priority);
+        }).slice(0, 2);
     } catch {
       return { descriptionAr: null, source: 'ORIGINAL', provider: null };
     }

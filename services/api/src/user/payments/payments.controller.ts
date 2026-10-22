@@ -93,6 +93,24 @@ export class PaymentsController {
     return res.type('html').send('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PERFUMIA</title><body style="font:18px sans-serif;text-align:center;margin:4rem 1rem"><h1>PERFUMIA</h1><p>Payment confirmation is verified securely. You can return to PERFUMIA; your order will update after processing.</p></body></html>');
   }
 
+  /** Public browser-only return URL for Stripe Checkout.
+   * No Authorization header or guest token is expected in a Stripe redirect.
+   * The signed webhook is the ONLY source of final payment confirmation.
+   * Kept separate from /user/payments/:id to avoid ambiguous route handling.
+   */
+  @Public()
+  @Get('payments/stripe/return')
+  stripeReturn(@Req() req: any, @Res() res: any) {
+    const cancelled = req.query?.status === 'cancelled';
+    const heading = cancelled ? 'Payment was not completed' : 'Thank you for choosing PERFUMIA';
+    const details = cancelled
+      ? 'You can return to your order and try again. No payment success has been confirmed.'
+      : 'Stripe has returned you to PERFUMIA. We are verifying your payment securely. Your order status will update after confirmation.';
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+    return res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PERFUMIA · Payment</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(140deg,#fef9f6,#f1dedf);font-family:system-ui,sans-serif;color:#512d39;padding:24px;box-sizing:border-box}main{max-width:490px;background:#fffdfb;border:1px solid #e8d1d0;border-radius:22px;padding:45px 38px;text-align:center;box-shadow:0 18px 65px #6c3d4921}.brand{font-family:Georgia,serif;letter-spacing:.15em;font-size:23px}h1{font:normal 34px/1.18 Georgia,serif;margin:24px 0 15px}p{line-height:1.7;color:#78626a}small{color:#977e83;display:block;margin-top:22px}</style></head><body><main><div class="brand">PERFUMIA</div><h1>${heading}</h1><p>${details}</p><small>Keep your order number and check its status from PERFUMIA. Please do not submit a second payment until the status is verified.</small></main></body></html>`);
+  }
+
   /**
    * Returns payment history owned by the authenticated user.
    *
