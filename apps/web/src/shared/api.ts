@@ -158,6 +158,23 @@ export const createGuestOrder = (payload: CreateOrderRequest, guestToken?: strin
     method: 'POST', token: userToken(), guestToken, body: JSON.stringify(payload),
   }).then(order => { window.dispatchEvent(new Event('perfumia-orders-updated')); return order })
 
+export const createHostedCheckout = (orderId: string, guestToken?: string) =>
+  request<{ url: string; paymentId: string; status: string }>(
+    `/user/payments/orders/${encodeURIComponent(orderId)}/checkout`,
+    { method: 'POST', token: userToken(), guestToken },
+  )
+
+export const suggestPersonalizedMessage = (payload: {
+  recipientName: string; occasion?: string; personality?: string;
+  personalStyle?: string; language: 'en' | 'ar';
+  recipientAge?: number; personalDetails?: string;
+  fragranceFamilies?: string[]; fragranceNotes?: string[];
+  selectedPerfumeName?: string;
+}) => request<{ message: string; source: 'AI' | 'TEMPLATE'; provider: string | null; model: string | null }>(
+  '/user/personalization/suggest-message',
+  { method: 'POST', token: userToken(), body: JSON.stringify(payload) },
+)
+
 export const createPaymentIntent = (orderId: string, guestToken?: string) =>
   request<{ clientSecret: string; paymentId: string; amount: number; currency: string }>(
     `/user/payments/orders/${encodeURIComponent(orderId)}/intent`,
