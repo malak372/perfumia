@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createGuestOrder, createPaymentIntent, generateGiftMessage, getRecommendations, uploadGiftVoice } from '../../shared/api'
+import { createGuestOrder, createHostedCheckout, suggestPersonalizedMessage, getRecommendations, uploadGiftVoice } from '../../shared/api'
 import { readSession } from '../../shared/auth'
 import type { CreatedOrder, Perfume, RecommendationItem, RecommendationResponse } from '../../shared/types'
 import { ArrowUpRight, Check, ChevronLeft, Sparkles, X } from '../../shared/Icons'
@@ -139,9 +139,6 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const recorderRef = useRef<MediaRecorder | null>(null)
   const [payBusy, setPayBusy] = useState(false)
   const [paymentError, setPaymentError] = useState('')
-  const paymentMount = useRef<HTMLDivElement | null>(null)
-  const stripeRef = useRef<any>(null)
-  const cardRef = useRef<any>(null)
   const [order, setOrder] = useState<CreatedOrder | null>(null)
   const [voiceReady, setVoiceReady] = useState(false)
   const [voiceBusy, setVoiceBusy] = useState(false)
@@ -170,17 +167,26 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   }, [perfumes])
   const maxBudget = useMemo(() => Math.max(250, Math.ceil(Math.max(0, ...perfumes.map(p => Number(p.price) || 0)) / 25) * 25), [perfumes])
   const [suggesting, setSuggesting] = useState(false)
+  const [messageSource, setMessageSource] = useState<'AI' | 'TEMPLATE' | null>(null)
   const suggestMessage = async () => {
+    if (suggesting) return
     setSuggesting(true)
     setError('')
     try {
-      const response = await generateGiftMessage({
+      const response = await suggestPersonalizedMessage({
         recipientName: recipientName.trim(),
         occasion: occasion || undefined,
         personality: personality || undefined,
         personalStyle: personalStyle || undefined,
+        recipientAge: age.trim() ? Number(age) : undefined,
+        personalDetails: description.trim() || undefined,
+        fragranceFamilies: families,
+        fragranceNotes: notes,
+        selectedPerfumeName: selected?.perfume.name,
+        language: 'en',
       })
       setMessageText(response.message)
+      setMessageSource(response.source)
     } catch (e) {
       setError('Could not prepare a suggestion right now. You can write your own message or try again.')
     } finally { setSuggesting(false) }
@@ -203,7 +209,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const reset = () => {
     setStage('profile'); setRecipientName(''); setAge(''); setOccasion(undefined); setPersonality(undefined); setTastePath(null); setPersonalStyle(undefined); setAvoidScents('')
     setBudget(90); setNotes([]); setFamilies([]); setDescription(''); setResult(null); setSelected(null)
-    setEmail(''); setPhone(''); setMessageType('TEXT'); setMessageText(''); setOrder(null)
+    setEmail(''); setPhone(''); setMessageType('TEXT'); setMessageText(''); setMessageSource(null); setOrder(null)
     setVoiceReady(false); setVoiceError(''); setRecordedAudio(null); setPaymentError(''); setError('')
   }
   const close = () => { if (busy || voiceBusy) return; onClose(); reset() }
@@ -265,6 +271,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
       }, result.guestToken)
       setOrder(created)
       if (messageType === 'VOICE' && recordedAudio && !voiceReady) {
+        setVoiceBusy(true)
         try {
           await uploadGiftVoice(created.id, recordedAudio, result.guestToken)
           setVoiceReady(true)
@@ -274,9 +281,14 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           setVoiceError(reason)
           setError(`Your order was saved, but the voice note could not be uploaded: ${reason} Please retry to finish without creating another order.`)
           return
+        } finally {
+          setVoiceBusy(false)
         }
       }
       setStage('success')
+      // Continue directly to Stripe-hosted card entry; opening Checkout does not charge.
+      // If initiation fails, keep the saved order on screen so it can be retried safely.
+      await startStripeCheckout(created)
     } catch (e) { setError(e instanceof Error ? e.message : 'We couldn’t create your order. Please try again.') }
     finally { setBusy(false) }
   }
@@ -304,34 +316,22 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   }
   function stopRecording() { recorderRef.current?.stop() }
 
-  async function payNow() {
-    if (!order) return
+  async function startStripeCheckout(savedOrder: CreatedOrder) {
     setPayBusy(true); setPaymentError('')
     try {
-      const key = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
-      if (!key) throw new Error('Stripe publishable key is missing. Set VITE_STRIPE_PUBLISHABLE_KEY in the web environment.')
-      if (!(window as any).Stripe) {
-        await new Promise<void>((resolve, reject) => {
-          const script = document.createElement('script'); script.src = 'https://js.stripe.com/v3/'
-          script.onload = () => resolve(); script.onerror = () => reject(new Error('Could not load Stripe.'))
-          document.head.appendChild(script)
-        })
+      const checkout = await createHostedCheckout(savedOrder.id, result?.guestToken)
+      const url = new URL(checkout.url)
+      if (url.protocol !== 'https:' || url.hostname !== 'checkout.stripe.com') {
+        throw new Error('The server did not return a valid Stripe Checkout link.')
       }
-      const intent = await createPaymentIntent(order.id, result?.guestToken)
-      const stripe = (window as any).Stripe(key)
-      stripeRef.current = stripe
-      if (!cardRef.current) {
-        const card = stripe.elements().create('card', { hidePostalCode: false })
-        if (!paymentMount.current) throw new Error('Payment form is unavailable.')
-        card.mount(paymentMount.current)
-        cardRef.current = card
-      }
-      const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(intent.clientSecret, { payment_method: { card: cardRef.current } })
-      if (stripeError) throw new Error(stripeError.message || 'Payment could not be completed.')
-      if (paymentIntent?.status === 'succeeded') setPaymentError('Payment confirmed by Stripe. Your order status will update after webhook processing.')
-      else setPaymentError('Payment status: ' + (paymentIntent?.status || 'processing'))
-    } catch (e) { setPaymentError(e instanceof Error ? e.message : 'Payment failed. Please retry.') }
-    finally { setPayBusy(false) }
+      window.location.assign(url.toString())
+    } catch (e) {
+      setPaymentError(e instanceof Error ? e.message : 'Secure Checkout is unavailable. Please retry.')
+    } finally { setPayBusy(false) }
+  }
+
+  async function payNow() {
+    if (order) await startStripeCheckout(order)
   }
 
   function chooseVoiceFile(file?: File) {
@@ -431,6 +431,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
             <div className="recommendation-copy"><small>{item.perfume.brand} · {item.perfume.fragranceFamily}</small><h3>{item.perfume.name}</h3><p className="recommendation-description">{fragranceIntro(item.perfume)}</p>{item.perfume.notes?.length > 0 && <p className="recommendation-notes"><b>Scent notes:</b> {item.perfume.notes.slice(0, 4).join(' · ')}</p>}</div><strong>{formatPrice(item.perfume.price)}</strong><i><Check/></i>
           </button>)}</div>
           {result.recommendations?.length === 0 && <div className="finder-no-results"><strong>Let’s try another match.</strong><p>There are no available perfumes within the selected budget at the moment. Try increasing your budget or adjusting your preferences.</p><button className="finder-mini-back" type="button" onClick={() => goTo('profile')}><ChevronLeft/> Adjust budget</button></div>}
+          {result.recommendations.length > 0 && result.recommendations.length < 3 && <p className="finder-fineprint">Only {result.recommendations.length} fragrance{result.recommendations.length !== 1 ? 's' : ''} currently meet your budget and available inventory. To see more, try a higher budget or check stock in the admin panel.</p>}
           {result.recommendationEngine.type === 'RULE_BASED' && result.recommendations.length > 0 && <p className="finder-fineprint">These matches use PERFUMIA’s fragrance matching rules.</p>}
           <button className="finder-next" type="button" disabled={!selected} onClick={() => goTo('checkout')}>Personalize this gift <ArrowUpRight/></button>
         </>}
@@ -442,10 +443,10 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <div className="checkout-summary"><div className="checkout-bottle"><PerfumeMedia imageUrl={selected.perfume.imageUrl} name={selected.perfume.name}/></div><div><small>{selected.perfume.brand}</small><strong>{selected.perfume.name}</strong><span>{selected.perfume.fragranceFamily}</span></div><b>{formatPrice(selected.perfume.price)}</b></div>
           <div className="field-grid two"><label><span>Contact email {isSignedIn ? '(optional)' : '*'}</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={readSession()?.user.email || 'you@example.com'} autoComplete="email"/></label><label><span>Phone (optional)</span><input type="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={30} placeholder="+970…"/></label></div>
           <div className="field-block"><span>Your personal message</span><div className="choice-row three">{([['TEXT', 'Written note'], ['VOICE', 'Voice note']] as const).map(([v, label]) => <button key={v} type="button" className={messageType === v ? 'active' : ''} onClick={() => setMessageType(v)} aria-pressed={messageType === v}>{label}</button>)}</div></div>
-          {messageType === 'TEXT' && <div><label className="textarea-field"><span>Write your own message for {recipientName}</span><textarea maxLength={1000} value={messageText} onChange={e => setMessageText(e.target.value)} placeholder="Write a heartfelt message in your own words…"/></label><div style={{ marginTop: 10, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}><button type="button" disabled={busy || suggesting || !!order} onClick={suggestMessage} style={{ display: 'inline-flex', flex: '0 0 auto', width: 'auto', minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #d9b8bc', background: '#fcf7f7', color: '#995169', borderRadius: 8, padding: '7px 11px', fontSize: 12, lineHeight: '18px', cursor: 'pointer' }}><span style={{ width: 15, height: 15, display: 'inline-flex', flexShrink: 0 }}><Sparkles/></span>{suggesting ? 'Preparing your message…' : 'Suggest a Message'}</button><span style={{ color: '#927b80', fontSize: 12 }}>Optional · Based on the gift occasion · Fully editable</span></div></div>}
+          {messageType === 'TEXT' && <div><label className="textarea-field"><span>Write your own message for {recipientName}</span><textarea maxLength={1000} value={messageText} onChange={e => setMessageText(e.target.value)} placeholder="Write a heartfelt message in your own words…"/></label><div style={{ marginTop: 10, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}><button type="button" disabled={busy || suggesting || !!order} onClick={suggestMessage} style={{ display: 'inline-flex', flex: '0 0 auto', width: 'auto', minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #d9b8bc', background: '#fcf7f7', color: '#995169', borderRadius: 8, padding: '7px 11px', fontSize: 12, lineHeight: '18px', cursor: 'pointer' }}><span style={{ width: 15, height: 15, display: 'inline-flex', flexShrink: 0 }}><Sparkles/></span>{suggesting ? 'Creating your note…' : 'Create a personal message'}</button><span style={{ color: '#927b80', fontSize: 12 }}>{messageSource === 'AI' ? 'Written with AI · Fully editable' : messageSource === 'TEMPLATE' ? 'Personalized template · Fully editable' : 'Based on your details · Fully editable'}</span></div></div>}
           {messageType === 'VOICE' && <div className="voice-note-info"><Sparkles/><div><strong>Your voice message</strong><p>Record a message or select an audio file here, before creating your order (up to 10 MB).</p><button type="button" disabled={busy || !!order} onClick={recording ? stopRecording : startRecording}>{recording ? 'Stop recording' : 'Start recording'}</button><label style={{ display: 'block', marginTop: 12 }}><span>Or upload an audio file</span><input type="file" accept="audio/*,.mp3,.m4a,.mp4,.wav,.webm,.ogg" disabled={busy || recording || !!order} onChange={e => { chooseVoiceFile(e.target.files?.[0]); e.target.value = '' }} /></label>{recordedAudio && <div style={{ marginTop: 12 }}><p>Selected: {recordedAudio.name}</p><audio controls src={audioPreviewUrl} style={{ maxWidth: '100%', width: '100%' }}/>{!order && <button type="button" onClick={() => { setRecordedAudio(null); setVoiceReady(false) }}>Remove audio</button>}</div>}{voiceError && <p role="alert">{voiceError}</p>}</div></div>}
-          <button className="finder-next" type="button" disabled={busy || recording || (messageType === 'VOICE' && !recordedAudio)} onClick={submitOrder}>{busy ? 'Saving your gift…' : order ? 'Retry voice upload' : 'Create Order'} <ArrowUpRight/></button>
-          <p className="payment-note">Creating an order does not charge a payment. Your order will be pending payment.</p>
+          <button className="finder-next" type="button" disabled={busy || recording || (messageType === 'VOICE' && !recordedAudio)} onClick={submitOrder}>{busy ? 'Saving your gift…' : order ? 'Continue to Stripe' : 'Create order & continue to Stripe'} <ArrowUpRight/></button>
+          <p className="payment-note">Your order will be saved first. Stripe opens securely afterward; no payment is taken until you confirm it there.</p>
         </>}
 
         {stage === 'success' && order && <div className="success-state"><div className="success-orb"><Check/></div><span className="finder-step">ORDER SAVED IN PERFUMIA</span><h2>Made with love. <em>For {recipientName}.</em></h2><p>Your order is created and awaiting payment. Please save the tracking details below.</p>
@@ -453,7 +454,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           {order.trackingToken && <div className="track-hint">Tracking token: <code>{order.trackingToken}</code></div>}
           {order.trackingToken && <button type="button" className="button button-ghost order-copy" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/?trackingToken=${encodeURIComponent(order.trackingToken || '')}#track`)}>Copy tracking link</button>}
           {messageType === 'VOICE' && voiceReady && <p className="voice-upload-success">✓ Your voice message was saved with your order.</p>}
-          <div className="voice-upload"><strong>Secure card payment</strong><p>Enter your card details to pay through Stripe.</p><div ref={paymentMount} style={{ padding: '14px', border: '1px solid #dec7c6', borderRadius: '10px', margin: '12px 0' }} /><button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Processing…' : 'Pay securely with Stripe'}</button>{paymentError && <p role="status">{paymentError}</p>}</div>
+          <div className="voice-upload"><strong>Secure payment with Stripe</strong><p>Continue to Stripe Checkout to enter your card details securely. Payment will remain pending until Stripe confirms it.</p><button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Opening Stripe…' : 'Open secure Stripe Checkout'}</button>{paymentError && <p role="alert">{paymentError}</p>}</div>
           <button type="button" className="finder-next" onClick={close}>Return to the collection <ArrowUpRight/></button>
         </div>}
         {error && <div className="finder-error" role="alert">{error}</div>}

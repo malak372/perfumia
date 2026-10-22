@@ -249,6 +249,8 @@ export class RecommendationsService {
                 model: null,
               },
           recommendations,
+          eligibleCount: candidates.length,
+          requestedCount: 3,
         };
       });
 
