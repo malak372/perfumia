@@ -437,6 +437,7 @@ class Atelier(QWidget):
         self.original_edit_value = ""
         self.language = "en"
         self.keyboard_lang = "en"
+        self.keyboard_cursor = 0
         self.keyboard_symbols = False
         self.keyboard_emoji = False
         self.shift = False
@@ -982,6 +983,7 @@ class Atelier(QWidget):
                 self.message_was_customized = True
             self.editor = action.split(":", 1)[1]
             self.original_edit_value = self.values.get(self.editor, "")
+            self.keyboard_cursor = len(self.original_edit_value)
             self.keyboard_lang = ("ar" if self.language == "ar" and self.editor in
                                   ("name", "dislikes", "other", "message") else "en")
             self.keyboard_symbols, self.shift, self.keyboard_emoji = False, False, False
@@ -1006,11 +1008,20 @@ class Atelier(QWidget):
             self.editor = None
             self.setFocus(Qt.OtherFocusReason)
         elif action == "kb:back":
-            self.values[self.editor] = self.values[self.editor][:-1]
+            value = self.values[editor]
+            cursor = max(0, min(getattr(self, "keyboard_cursor", len(value)), len(value)))
+            if cursor:
+                self.values[editor] = value[:cursor-1] + value[cursor:]
+                self.keyboard_cursor = cursor - 1
+        elif action == "kb:left":
+            self.keyboard_cursor = max(0, getattr(self, "keyboard_cursor", 0) - 1)
+        elif action == "kb:right":
+            self.keyboard_cursor = min(len(self.values[editor]), getattr(self, "keyboard_cursor", 0) + 1)
         elif action == "kb:space":
             self.append_key(" ")
         elif action == "kb:clear":
             self.values[editor] = ""
+            self.keyboard_cursor = 0
         elif action == "kb:at":
             self.append_key("@")
         elif action == "kb:dot":
@@ -1051,7 +1062,25 @@ class Atelier(QWidget):
             return
         current = self.values[self.editor]
         if len(current + character) <= limit:
-            self.values[self.editor] = current + character
+            cursor = max(0, min(getattr(self, "keyboard_cursor", len(current)), len(current)))
+            self.values[self.editor] = current[:cursor] + character + current[cursor:]
+            self.keyboard_cursor = cursor + len(character)
+
+    def place_keyboard_cursor(self, x: float, rect: QRectF):
+        """Place the typing cursor by touch; arrow keys handle long/multiline text."""
+        if not self.editor:
+            return
+        value = self.values[self.editor]
+        if not value:
+            self.keyboard_cursor = 0
+            return
+        from PyQt5.QtGui import QFontMetrics
+        face = "Noto Sans Arabic" if self.keyboard_lang == "ar" else SANS
+        metrics = QFontMetrics(font(19, face))
+        right_to_left = self.keyboard_lang == "ar" and self.editor not in ("email", "phone", "age")
+        position = max(0, min(rect.width(), (rect.right() - x) if right_to_left else (x - rect.left())))
+        self.keyboard_cursor = min(range(len(value) + 1),
+            key=lambda i: abs(metrics.horizontalAdvance(value[:i]) - position))
 
     def tick(self):
         if self.stage in ("payment", "success") and self.order and time.monotonic() - self._last_poll > 8:
@@ -1104,6 +1133,10 @@ class Atelier(QWidget):
     def _tap_at(self, point: QPointF):
         for rect, action in reversed(self.hitboxes):
             if rect.contains(point):
+                if action == "kb:caret" and self.editor:
+                    self.place_keyboard_cursor(point.x(), rect)
+                    self.update()
+                    return
                 if action.startswith("edit:"):
                     key = action.split(":", 1)[1]
                     self.original_edit_value = self.values[key]
@@ -1201,6 +1234,10 @@ class Atelier(QWidget):
                 self.keyboard_click("kb:done")
             elif key == Qt.Key_Escape:
                 self.keyboard_click("kb:cancel")
+            elif key == Qt.Key_Left:
+                self.keyboard_click("kb:left")
+            elif key == Qt.Key_Right:
+                self.keyboard_click("kb:right")
             elif key == Qt.Key_Backspace:
                 self.keyboard_click("kb:back")
             elif event.text() and event.text().isprintable():
@@ -2121,6 +2158,22 @@ class Atelier(QWidget):
             self.fit_text(p, preview_rect, preview or "Tap the keys below...", 19,
                           INK if preview else MUTED,
                           align=(Qt.AlignRight | Qt.AlignVCenter) if is_rtl_entry else (Qt.AlignLeft | Qt.AlignVCenter))
+
+        # Tap any part of the input to reposition the insertion point.
+        self.hit(preview_rect, "kb:caret")
+        # Visual caret in single-line fields; position can also be moved by arrows.
+        if self.editor != "message" and (time.monotonic() % 1.1) < .65:
+            from PyQt5.QtGui import QFontMetrics
+            value = self.values[self.editor]
+            face = "Noto Sans Arabic" if is_rtl_entry else SANS
+            offset = QFontMetrics(font(19, face)).horizontalAdvance(value[:self.keyboard_cursor])
+            xcaret = preview_rect.right()-offset-8 if is_rtl_entry else preview_rect.left()+offset+2
+            xcaret = max(preview_rect.left()+2, min(xcaret, preview_rect.right()-2))
+            p.setPen(QPen(ROSE, 2))
+            p.drawLine(int(xcaret), int(preview_rect.top()+12), int(xcaret), int(preview_rect.bottom()-12))
+        # Two caret navigation controls for editing long text (including emoji).
+        self.button(p, QRectF(627, 77, 52, 39), "◀", "kb:left", outline=True, small=True)
+        self.button(p, QRectF(686, 77, 52, 39), "▶", "kb:right", outline=True, small=True)
 
         rows = (("💗", "💕", "❤️", "🌸", "💐", "🌷", "✨", "🎁", "🥰", "😊"),
                 ("🎉", "🎂", "💝", "🎀", "🌹", "💖", "🤍", "💜", "😍", "🦋"),

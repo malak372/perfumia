@@ -13,6 +13,8 @@ export interface Perfume {
   intensity?: ScentIntensity | null
   longevity?: LongevityPreference | null
   description?: string | null
+  descriptionAr?: string | null
+  translationStale?: boolean
   imageStoragePath?: string | null
   imageUrl?: string | null
   availableStock?: number

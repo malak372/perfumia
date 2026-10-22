@@ -369,7 +369,33 @@ export class PaymentsService {
           return { url: session.url, paymentId: p.id, status: 'PENDING' };
         }
       } else if (p.stripePaymentIntentId) {
-        throw new BadRequestException('This order already has a PaymentIntent. Finish or cancel that payment first.');
+        // Legacy embedded-card attempts can block hosted Checkout. Only retire
+        // an explicitly unpaid, cancellable intent, never a processing/paid one.
+        const intentId = encodeURIComponent(p.stripePaymentIntentId);
+        const lookup = await fetch(`https://api.stripe.com/v1/payment_intents/${intentId}`, {
+          headers: { Authorization: `Bearer ${secret}` },
+        });
+        const intent = await lookup.json() as any;
+        if (!lookup.ok) {
+          throw new BadRequestException('Could not verify the existing Stripe payment. Please check server Stripe settings.');
+        }
+        if (intent.status === 'succeeded' || intent.status === 'processing' || intent.status === 'requires_capture') {
+          throw new BadRequestException('An earlier payment is processing or confirmed. Please check the order before paying again.');
+        }
+        if (!['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status)) {
+          throw new BadRequestException('The earlier Stripe payment needs review before starting a new checkout.');
+        }
+        const cancelled = await fetch(`https://api.stripe.com/v1/payment_intents/${intentId}/cancel`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/x-www-form-urlencoded',
+            'Idempotency-Key': `perfumia:retire-unpaid-intent:${p.id}` },
+          body: new URLSearchParams({ cancellation_reason: 'requested_by_customer' }),
+        });
+        const cancelledIntent = await cancelled.json() as any;
+        if (!cancelled.ok || cancelledIntent.status !== 'canceled') {
+          throw new BadRequestException('Existing payment could not be cancelled safely. Please resolve it in Stripe before retrying.');
+        }
+        await this.prisma.db.orm.public.Payment.where({ id: p.id }).update({ status: 'FAILED' });
       }
     }
 
@@ -388,8 +414,8 @@ export class PaymentsService {
     if (!origin.startsWith('https://')) throw new BadRequestException('PUBLIC_API_URL must be HTTPS');
     const form = new URLSearchParams();
     form.set('mode', 'payment');
-    form.set('success_url', `${origin}/user/payments/kiosk-return?status=completed`);
-    form.set('cancel_url', `${origin}/user/payments/kiosk-return?status=cancelled`);
+    form.set('success_url', `${origin}/payments/stripe/return?status=completed`);
+    form.set('cancel_url', `${origin}/payments/stripe/return?status=cancelled`);
     form.set('client_reference_id', order.id);
     form.set('line_items[0][price_data][currency]', 'usd');
     form.set('line_items[0][price_data][unit_amount]', String(amount));

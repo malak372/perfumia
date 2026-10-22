@@ -382,12 +382,18 @@ export function listAdminPerfumes(token: string, search = '') {
   if (search.trim()) params.set('search', search.trim())
   return request<AdminPerfumesResponse>(`/admin/perfumes?${params.toString()}`, { token })
 }
+export const generateAdminPerfumeArabic = (token: string, id: string) =>
+  request<{ success: boolean; descriptionAr: string; provider: string | null }>(
+    `/admin/perfumes/${encodeURIComponent(id)}/generate-arabic-description`,
+    { method: 'POST', token },
+  )
+
 export const createAdminPerfume = (token: string, payload: AdminPerfumePayload) =>
-  request<{ success: boolean; perfume: Perfume }>('/admin/perfumes', {
+  request<{ success: boolean; perfume: Perfume; translationWarning?: string | null }>('/admin/perfumes', {
     token, method: 'POST', body: JSON.stringify(payload),
   })
 export const updateAdminPerfume = (token: string, id: string, payload: Partial<AdminPerfumePayload>) =>
-  request<{ success: boolean; perfume: Perfume }>(`/admin/perfumes/${id}`, {
+  request<{ success: boolean; perfume: Perfume; translationWarning?: string | null }>(`/admin/perfumes/${id}`, {
     token, method: 'PATCH', body: JSON.stringify(payload),
   })
 export const setAdminPerfumeActive = (token: string, id: string, active: boolean) =>

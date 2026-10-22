@@ -12,6 +12,7 @@ import {
     Module,
 } from '@nestjs/common';
 
+import { PerfumeArabicModule } from '../../user/perfumes/perfume-arabic.module.js';
 import {
     AdminPerfumesController,
 } from './admin-perfumes.controller.js';
@@ -30,6 +31,7 @@ import {
  * reuse its functionality when required.
  */
 @Module({
+    imports: [PerfumeArabicModule],
     controllers: [
         AdminPerfumesController,
     ],

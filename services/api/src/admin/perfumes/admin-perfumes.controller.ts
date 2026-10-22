@@ -121,6 +121,12 @@ export class AdminPerfumesController {
      * @param id Unique identifier of the perfume.
      * @returns The requested perfume and associated inventory data.
      */
+    /** Persist an AI translation of the admin-saved English perfume description. */
+    @Post(':id/generate-arabic-description')
+    generateArabicDescription(@Param('id') id: string) {
+        return this.service.generateArabicDescription(id);
+    }
+
     @Get(':id')
     findOne(
         @Param('id')
