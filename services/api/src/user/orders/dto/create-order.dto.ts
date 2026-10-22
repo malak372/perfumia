@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  ValidateIf,
   IsIn,
   IsOptional,
   IsString,
@@ -82,4 +83,34 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(1000)
   messageText?: string;
+
+  @IsOptional()
+  @IsIn(['PICKUP', 'DELIVERY'])
+  deliveryMethod!: 'PICKUP' | 'DELIVERY';
+
+  @ValidateIf(o => o.deliveryMethod === 'DELIVERY')
+  @IsString() @MaxLength(100)
+  recipientFullName?: string;
+
+  @ValidateIf(o => o.deliveryMethod === 'DELIVERY')
+  @IsString() @MaxLength(30)
+  recipientPhone?: string;
+
+  @ValidateIf(o => o.deliveryMethod === 'DELIVERY')
+  @IsString() @MaxLength(120)
+  deliveryCity?: string;
+
+  @ValidateIf(o => o.deliveryMethod === 'DELIVERY')
+  @IsString() @MaxLength(120)
+  deliveryArea?: string;
+
+  @ValidateIf(o => o.deliveryMethod === 'DELIVERY')
+  @IsString() @MaxLength(200)
+  deliveryStreet?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  deliveryBuilding?: string;
+
+  @IsOptional() @IsString() @MaxLength(500)
+  deliveryNotes?: string;
 }

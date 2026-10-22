@@ -2153,6 +2153,59 @@
                   "kind": "scalar"
                 }
               },
+              "deliveryArea": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryBuilding": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryCity": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryFee": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "deliveryMethod": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryNotes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryStreet": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -2171,6 +2224,20 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "recipientFullName": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "recipientPhone": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -2409,6 +2476,27 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "deliveryArea": {
+                  "column": "deliveryArea"
+                },
+                "deliveryBuilding": {
+                  "column": "deliveryBuilding"
+                },
+                "deliveryCity": {
+                  "column": "deliveryCity"
+                },
+                "deliveryFee": {
+                  "column": "deliveryFee"
+                },
+                "deliveryMethod": {
+                  "column": "deliveryMethod"
+                },
+                "deliveryNotes": {
+                  "column": "deliveryNotes"
+                },
+                "deliveryStreet": {
+                  "column": "deliveryStreet"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -2417,6 +2505,12 @@
                 },
                 "preferenceId": {
                   "column": "preferenceId"
+                },
+                "recipientFullName": {
+                  "column": "recipientFullName"
+                },
+                "recipientPhone": {
+                  "column": "recipientPhone"
                 },
                 "selectedPerfumeId": {
                   "column": "selectedPerfumeId"
@@ -6036,6 +6130,53 @@
                   "nativeType": "timestamptz",
                   "nullable": false
                 },
+                "deliveryArea": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "deliveryBuilding": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "deliveryCity": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "deliveryFee": {
+                  "codecId": "pg/numeric@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nativeType": "numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "deliveryMethod": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PICKUP"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "deliveryNotes": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "deliveryStreet": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "nativeType": "uuid",
@@ -6050,6 +6191,16 @@
                   "codecId": "pg/uuid@1",
                   "nativeType": "uuid",
                   "nullable": false
+                },
+                "recipientFullName": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "recipientPhone": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "selectedPerfumeId": {
                   "codecId": "pg/uuid@1",
@@ -7955,7 +8106,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3045bb9ca0d17efede3787af38d550da38c09b92b9c4f16463c6603ffe1c7e18"
+    "storageHash": "fad88339d0e3b6b3327f7fa321945c0c26efd78b4b8177ff13d342fe349cfd3c"
   },
   "execution": {
     "executionHash": "2137b12867ee3f709c58290387738832378b47ba65e4700d426c8691a59cd9f2",
