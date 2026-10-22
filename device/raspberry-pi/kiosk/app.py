@@ -61,6 +61,15 @@ STYLES = [
     ("modern", "Modern & trendy", "Fresh, contemporary style", "◈"),
     ("expressive", "Creative & expressive", "Distinctive, playful style", "✽"),
 ]
+# Exactly the 3 × 10 cells of emoji-sprites.png; the system font can be missing
+# these glyphs, so render real sprite images in both keyboard and message preview.
+EMOJI_GRID = (
+    ("💗", "💕", "❤️", "🌸", "💐", "🌷", "✨", "🎁", "🥰", "😊"),
+    ("🎉", "🎂", "💝", "🎀", "🌹", "💖", "🤍", "💜", "😍", "🦋"),
+    ("🌟", "💌", "💫", "😘", "🌼", "🌺", "♥", "☀", "⭐", "🫶"),
+)
+EMOJI_COORDS = {glyph: (row, col) for row, items in enumerate(EMOJI_GRID) for col, glyph in enumerate(items)}
+
 STAGES = {
     "catalog": ("PERFUME COLLECTION", "Discover the", "fragrance edit.", "Explore every active fragrance, including those awaiting restock."),
     "recipient": ("01 / THE PERSON", "Every story", "begins with someone.", "Who are we choosing this beautiful scent for?"),
@@ -927,6 +936,10 @@ class Atelier(QWidget):
             self.catalog_detail_id = action.split(":", 1)[1]
             self.move("catalog_detail")
             self.load_arabic_description(self.catalog_detail_id)
+        elif action == "retry_translation":
+            if self.catalog_detail_id:
+                self.translation_errors.discard(self.catalog_detail_id)
+                self.load_arabic_description(self.catalog_detail_id)
         elif action == "catalog_list":
             self.move("catalog")
             self.scroll_offset = min(self.catalog_saved_scroll, self._scroll_max())
@@ -1013,7 +1026,7 @@ class Atelier(QWidget):
             self.keyboard_lang = "ar" if self.keyboard_lang == "en" else "en"
             self.keyboard_symbols = False
         elif action == "kb:emoji":
-            if self.editor in ("message", "name", "other"):
+            if self.editor == "message":
                 self.keyboard_emoji = not self.keyboard_emoji
                 self.keyboard_symbols = False
         elif action == "kb:symbols":
@@ -1786,6 +1799,8 @@ class Atelier(QWidget):
             self.fit_wrap(p, QRectF(686, top+192+desc_height, 260, 48), notes_text, 12, INK)
         p.restore()
         self.scroll_indication(p, "مرّري لقراءة الوصف كاملاً" if self.language == "ar" else "Scroll to read the full description")
+        if self.language == "ar" and self.catalog_detail_id in self.translation_errors:
+            self.button(p, QRectF(421, 517, 270, 52), "إعادة محاولة الترجمة", "retry_translation", outline=True, small=True)
         self.button(p, QRectF(714, 517, 236, 52), "BACK", "catalog_list", outline=True, small=True)
 
     def draw_payment(self, p: QPainter):
@@ -1972,8 +1987,9 @@ class Atelier(QWidget):
                           bold=True, align=(Qt.AlignRight | Qt.AlignVCenter) if self.language == "ar" else (Qt.AlignLeft | Qt.AlignVCenter))
             rounded(p, QRectF(415, 270, 549, 110), 19, QColor("#fff9f6"), QColor("#e9d3d3"), 1.1)
             # Restrict message and use word wrap, preserving punctuation direction.
-            self.fit_wrap(p, QRectF(430, 280, 518, 70),
-                          self.values.get("message") or self.default_gift_message(), 14, INK)
+            self.draw_message_with_emoji(p, QRectF(430, 280, 518, 70),
+                                         self.values.get("message") or self.default_gift_message(),
+                                         font_size=14)
             if self.message_suggestion_status == "loading":
                 status = "نجمع كلمات تليق بها…" if self.language == "ar" else "Personalizing your greeting…"
             elif self.message_suggestion_source == "AI":
@@ -2047,6 +2063,38 @@ class Atelier(QWidget):
             self.fit_text(p, QRectF(424, 232, 525, 28), self.error, 12, DARK_ROSE)
 
 
+    def draw_message_with_emoji(self, p: QPainter, rect: QRectF, value: str,
+                                *, font_size: int = 14, background_hint: bool = False):
+        """Draw the written greeting and its actual emoji sprites without tofu squares.
+
+        Keep the original Unicode emoji in the submitted message. Only the painter
+        replaces missing color-emoji font glyphs with the matching sprite cells.
+        """
+        clean = str(value or "")
+        matched = []
+        for glyph in sorted(EMOJI_COORDS, key=len, reverse=True):
+            if glyph in clean:
+                matched += [glyph] * clean.count(glyph)
+                clean = clean.replace(glyph, "")
+        clean = " ".join(clean.split())
+        has_badges = bool(matched) and not self.emoji_sprite.isNull()
+        text_rect = QRectF(rect.x(), rect.y(), rect.width(),
+                           rect.height() - (32 if has_badges else 0))
+        self.fit_wrap(p, text_rect, clean or ("" if has_badges else value), font_size,
+                      MUTED if background_hint else INK)
+        if has_badges:
+            # Up to eight icons; more are still stored faithfully in the message.
+            count = min(8, len(matched))
+            glyphs = matched[:count]
+            gap, side = 3, 26
+            x = (rect.right() - (side + gap) * count) if self.language == "ar" else rect.x()
+            y = rect.bottom() - side - 1
+            for glyph in glyphs:
+                row, col = EMOJI_COORDS[glyph]
+                p.drawPixmap(QRectF(x, y, side, side), self.emoji_sprite,
+                             QRectF(col * 96, row * 96, 96, 96))
+                x += side + gap
+
     def draw_keyboard(self, p: QPainter):
         if not self.editor:
             return
@@ -2066,9 +2114,13 @@ class Atelier(QWidget):
         preview = self.values[self.editor]
         preview_rect = QRectF(142, 132, 714, 60)
         is_rtl_entry = self.keyboard_lang == "ar" and self.editor not in ("email", "phone", "age")
-        self.fit_text(p, preview_rect, preview or "Tap the keys below...", 19,
-                      INK if preview else MUTED,
-                      align=(Qt.AlignRight | Qt.AlignVCenter) if is_rtl_entry else (Qt.AlignLeft | Qt.AlignVCenter))
+        if self.editor == "message":
+            self.draw_message_with_emoji(p, preview_rect, preview or "Tap the keys below...",
+                                         font_size=16, background_hint=not bool(preview))
+        else:
+            self.fit_text(p, preview_rect, preview or "Tap the keys below...", 19,
+                          INK if preview else MUTED,
+                          align=(Qt.AlignRight | Qt.AlignVCenter) if is_rtl_entry else (Qt.AlignLeft | Qt.AlignVCenter))
 
         rows = (("💗", "💕", "❤️", "🌸", "💐", "🌷", "✨", "🎁", "🥰", "😊"),
                 ("🎉", "🎂", "💝", "🎀", "🌹", "💖", "🤍", "💜", "😍", "🦋"),
@@ -2113,7 +2165,7 @@ class Atelier(QWidget):
         arabic_mode = self.keyboard_lang == "ar" and not self.keyboard_symbols and not self.keyboard_emoji
         key(QRectF(126, 457, 114, 58), "English" if self.keyboard_lang == "ar" else "العربية", "kb:lang")
         key(QRectF(247, 457, 104, 58), "123 / #", "kb:symbols")
-        if self.editor in ("name", "message", "other"):
+        if self.editor == "message":
             if self.keyboard_emoji:
                 key(QRectF(354, 457, 72, 58), "ABC", "kb:emoji")
             else:
@@ -2125,12 +2177,12 @@ class Atelier(QWidget):
                     self.fit_text(p, emoji_rect, "EMOJI", 10, DARK_ROSE, align=Qt.AlignCenter)
                 self.hit(emoji_rect, "kb:emoji")
         if arabic_mode:
-            if self.editor not in ("name", "message", "other"):
+            if self.editor != "message":
                 key(QRectF(358, 457, 68, 58), "،", "kb:ar_comma")
             key(QRectF(433, 457, 143, 58), "مسافة", "kb:space")
             key(QRectF(583, 457, 62, 58), "؟", "kb:ar_question")
         else:
-            if self.editor in ("name", "message", "other"):
+            if self.editor == "message":
                 pass
             elif self.editor == "phone":
                 key(QRectF(358, 457, 68, 58), "+", "kb:key:+")

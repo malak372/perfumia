@@ -71,12 +71,26 @@ export class PaymentsController {
     return this.service.createKioskCheckout(req.user ?? null, orderId, guestToken);
   }
 
+  /** Stripe-hosted Checkout, available to WEB and KIOSK orders.
+   * Payment is confirmed only by the signed webhook, never by redirection.
+   */
+  @OptionalAuth()
+  @RateLimit(10, 60_000)
+  @Post('user/payments/orders/:orderId/checkout')
+  webCheckout(
+    @Req() req: any,
+    @Param('orderId') orderId: string,
+    @Headers('x-guest-token') guestToken: string | undefined,
+  ) {
+    return this.service.createKioskCheckout(req.user ?? null, orderId, guestToken);
+  }
+
   @Public()
   @Get('user/payments/kiosk-return')
   kioskReturn(@Res() res: any) {
     // This page is intentionally neutral: the webhook, not the redirect,
     // determines whether the payment succeeded.
-    return res.type('html').send('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PERFUMIA</title><body style="font:18px sans-serif;text-align:center;margin:4rem 1rem"><h1>PERFUMIA</h1><p>Return to your kiosk. Payment status will be verified automatically.</p></body></html>');
+    return res.type('html').send('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PERFUMIA</title><body style="font:18px sans-serif;text-align:center;margin:4rem 1rem"><h1>PERFUMIA</h1><p>Payment confirmation is verified securely. You can return to PERFUMIA; your order will update after processing.</p></body></html>');
   }
 
   /**
