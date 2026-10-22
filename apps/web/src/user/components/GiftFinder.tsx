@@ -130,6 +130,13 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const [selected, setSelected] = useState<RecommendationItem | null>(null)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [deliveryMethod, setDeliveryMethod] = useState<'PICKUP' | 'DELIVERY'>('PICKUP')
+  const [recipientPhone, setRecipientPhone] = useState('')
+  const [deliveryCity, setDeliveryCity] = useState('')
+  const [deliveryArea, setDeliveryArea] = useState('')
+  const [deliveryStreet, setDeliveryStreet] = useState('')
+  const [deliveryBuilding, setDeliveryBuilding] = useState('')
+  const [deliveryNotes, setDeliveryNotes] = useState('')
   const [messageType, setMessageType] = useState<'TEXT' | 'VOICE'>('TEXT')
   const [messageText, setMessageText] = useState('')
   const [recordedAudio, setRecordedAudio] = useState<File | null>(null)
@@ -203,7 +210,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const reset = () => {
     setStage('profile'); setRecipientName(''); setAge(''); setOccasion(undefined); setPersonality(undefined); setTastePath(null); setPersonalStyle(undefined); setAvoidScents('')
     setBudget(90); setNotes([]); setFamilies([]); setDescription(''); setResult(null); setSelected(null)
-    setEmail(''); setPhone(''); setMessageType('TEXT'); setMessageText(''); setOrder(null)
+    setEmail(''); setPhone(''); setDeliveryMethod('PICKUP'); setRecipientPhone(''); setDeliveryCity(''); setDeliveryArea(''); setDeliveryStreet(''); setDeliveryBuilding(''); setDeliveryNotes(''); setMessageType('TEXT'); setMessageText(''); setOrder(null)
     setVoiceReady(false); setVoiceError(''); setRecordedAudio(null); setPaymentError(''); setError('')
   }
   const close = () => { if (busy || voiceBusy) return; onClose(); reset() }
@@ -249,6 +256,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     }
     if (!email.trim() && !isSignedIn) { setError('An email address is required for guest orders.'); return }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address.'); return }
+    if (deliveryMethod === 'DELIVERY' && ![recipientName, recipientPhone, deliveryCity, deliveryArea, deliveryStreet].every(v => v.trim())) { setError('Please provide the recipient name, phone number and complete delivery address.'); return }
     if (messageType === 'TEXT' && !messageText.trim()) { setError('Please add a personal message.'); return }
     if (messageType === 'VOICE' && !recordedAudio) { setError('Please record or upload a voice message before continuing.'); return }
     setBusy(true); setError('')
@@ -258,6 +266,14 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
         recommendationRunId: result.recommendationRunId,
         selectedPerfumeId: selected.perfume.id,
         source: 'WEB',
+        deliveryMethod,
+        recipientFullName: deliveryMethod === 'DELIVERY' ? recipientName.trim() : undefined,
+        recipientPhone: deliveryMethod === 'DELIVERY' ? recipientPhone.trim() : undefined,
+        deliveryCity: deliveryMethod === 'DELIVERY' ? deliveryCity.trim() : undefined,
+        deliveryArea: deliveryMethod === 'DELIVERY' ? deliveryArea.trim() : undefined,
+        deliveryStreet: deliveryMethod === 'DELIVERY' ? deliveryStreet.trim() : undefined,
+        deliveryBuilding: deliveryMethod === 'DELIVERY' ? deliveryBuilding.trim() : undefined,
+        deliveryNotes: deliveryMethod === 'DELIVERY' ? deliveryNotes.trim() : undefined,
         contactEmail: email.trim() || (readSession()?.user.email ?? ''),
         contactPhone: phone.trim() || undefined,
         giftMessageType: messageType,
@@ -440,6 +456,25 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <span className="finder-step">04 — MAKE IT PERSONAL</span><h2>Finish with <em>a little love.</em></h2>
           <p className="finder-lead">Add your message and contact details to save the order.</p>
           <div className="checkout-summary"><div className="checkout-bottle"><PerfumeMedia imageUrl={selected.perfume.imageUrl} name={selected.perfume.name}/></div><div><small>{selected.perfume.brand}</small><strong>{selected.perfume.name}</strong><span>{selected.perfume.fragranceFamily}</span></div><b>{formatPrice(selected.perfume.price)}</b></div>
+          <div className="field-block"><span>How should the gift reach them?</span><div className="choice-row three">
+            <button type="button" className={deliveryMethod === 'PICKUP' ? 'active' : ''} disabled={!!order} onClick={() => setDeliveryMethod('PICKUP')}>Pickup · Free</button>
+            <button type="button" className={deliveryMethod === 'DELIVERY' ? 'active' : ''} disabled={!!order} onClick={() => setDeliveryMethod('DELIVERY')}>Deliver to recipient · $5.00</button>
+          </div></div>
+          {deliveryMethod === 'DELIVERY' && <div className="field-block"><span>Recipient delivery details</span>
+            <div className="field-grid two">
+              <label><span>Recipient name</span><input value={recipientName} readOnly aria-label="Recipient name" /></label>
+              <label><span>Recipient phone *</span><input type="tel" value={recipientPhone} onChange={e => setRecipientPhone(e.target.value)} disabled={!!order} maxLength={30}/></label>
+              <label><span>City *</span><input value={deliveryCity} onChange={e => setDeliveryCity(e.target.value)} disabled={!!order} maxLength={120}/></label>
+              <label><span>Area / neighborhood *</span><input value={deliveryArea} onChange={e => setDeliveryArea(e.target.value)} disabled={!!order} maxLength={120}/></label>
+              <label><span>Street *</span><input value={deliveryStreet} onChange={e => setDeliveryStreet(e.target.value)} disabled={!!order} maxLength={200}/></label>
+              <label><span>Building / apartment</span><input value={deliveryBuilding} onChange={e => setDeliveryBuilding(e.target.value)} disabled={!!order} maxLength={120}/></label>
+            </div>
+            <label className="textarea-field"><span>Delivery instructions (optional)</span><textarea value={deliveryNotes} onChange={e => setDeliveryNotes(e.target.value)} disabled={!!order} maxLength={500}/></label>
+          </div>}
+          <div className="field-block" style={{marginBottom: 18}}><span>Order total</span>
+            <p>Perfume: {formatPrice(selected.perfume.price)} · Delivery: {formatPrice(deliveryMethod === 'DELIVERY' ? 5 : 0)}</p>
+            <strong>Total: {formatPrice(Number(selected.perfume.price) + (deliveryMethod === 'DELIVERY' ? 5 : 0))}</strong>
+          </div>
           <div className="field-grid two"><label><span>Contact email {isSignedIn ? '(optional)' : '*'}</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={readSession()?.user.email || 'you@example.com'} autoComplete="email"/></label><label><span>Phone (optional)</span><input type="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={30} placeholder="+970…"/></label></div>
           <div className="field-block"><span>Your personal message</span><div className="choice-row three">{([['TEXT', 'Written note'], ['VOICE', 'Voice note']] as const).map(([v, label]) => <button key={v} type="button" className={messageType === v ? 'active' : ''} onClick={() => setMessageType(v)} aria-pressed={messageType === v}>{label}</button>)}</div></div>
           {messageType === 'TEXT' && <div><label className="textarea-field"><span>Write your own message for {recipientName}</span><textarea maxLength={1000} value={messageText} onChange={e => setMessageText(e.target.value)} placeholder="Write a heartfelt message in your own words…"/></label><div style={{ marginTop: 10, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}><button type="button" disabled={busy || suggesting || !!order} onClick={suggestMessage} style={{ display: 'inline-flex', flex: '0 0 auto', width: 'auto', minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #d9b8bc', background: '#fcf7f7', color: '#995169', borderRadius: 8, padding: '7px 11px', fontSize: 12, lineHeight: '18px', cursor: 'pointer' }}><span style={{ width: 15, height: 15, display: 'inline-flex', flexShrink: 0 }}><Sparkles/></span>{suggesting ? 'Preparing your message…' : 'Suggest a Message'}</button><span style={{ color: '#927b80', fontSize: 12 }}>Optional · Based on the gift occasion · Fully editable</span></div></div>}
@@ -453,6 +488,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           {order.trackingToken && <div className="track-hint">Tracking token: <code>{order.trackingToken}</code></div>}
           {order.trackingToken && <button type="button" className="button button-ghost order-copy" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/?trackingToken=${encodeURIComponent(order.trackingToken || '')}#track`)}>Copy tracking link</button>}
           {messageType === 'VOICE' && voiceReady && <p className="voice-upload-success">✓ Your voice message was saved with your order.</p>}
+          <p><strong>Amount to pay: {formatPrice(order.total ?? (Number(order.unitPrice) + (order.deliveryFee ?? 0)))}</strong> (includes delivery if selected)</p>
           <div className="voice-upload"><strong>Secure card payment</strong><p>Enter your card details to pay through Stripe.</p><div ref={paymentMount} style={{ padding: '14px', border: '1px solid #dec7c6', borderRadius: '10px', margin: '12px 0' }} /><button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Processing…' : 'Pay securely with Stripe'}</button>{paymentError && <p role="status">{paymentError}</p>}</div>
           <button type="button" className="finder-next" onClick={close}>Return to the collection <ArrowUpRight/></button>
         </div>}

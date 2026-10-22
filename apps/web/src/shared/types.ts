@@ -71,6 +71,14 @@ export interface CreateOrderRequest {
   recommendationRunId: string
   selectedPerfumeId: string
   source: 'WEB'
+  deliveryMethod: 'PICKUP' | 'DELIVERY'
+  recipientFullName?: string
+  recipientPhone?: string
+  deliveryCity?: string
+  deliveryArea?: string
+  deliveryStreet?: string
+  deliveryBuilding?: string
+  deliveryNotes?: string
   contactEmail: string
   contactPhone?: string
   giftMessageType?: 'NONE' | 'TEXT' | 'VOICE'
@@ -82,6 +90,8 @@ export interface CreatedOrder {
   orderNumber: string
   status: string
   unitPrice: number
+  deliveryFee?: number
+  total?: number
   trackingToken?: string
   trackingPath?: string
   giftMessage?: {

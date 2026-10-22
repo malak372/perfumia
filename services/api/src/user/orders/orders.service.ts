@@ -12,6 +12,7 @@ import { InventoryReservationService } from '../inventory/inventory-reservation.
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PersonalizationService } from '../personalization/personalization.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
 
 /**
  * Safely converts a database numeric value into a finite JavaScript number.
@@ -88,6 +89,12 @@ export class OrdersService {
       throw new BadRequestException(
         'contactEmail is required for guest orders',
       );
+    }
+
+    if (dto.deliveryMethod === 'DELIVERY' &&
+      ![dto.recipientFullName, dto.recipientPhone, dto.deliveryCity,
+        dto.deliveryArea, dto.deliveryStreet].every(value => value?.trim())) {
+      throw new BadRequestException('Recipient name, phone, city, area and street are required for delivery');
     }
 
     return this.prisma.db.transaction(async (tx) => {
@@ -185,6 +192,17 @@ export class OrdersService {
           preferenceId: dto.preferenceId,
           selectedPerfumeId: perfume.id,
           unitPrice: perfume.price,
+          deliveryMethod: dto.deliveryMethod ?? 'PICKUP',
+          deliveryFee: (
+          dto.deliveryMethod === 'DELIVERY' ? '5.00' : '0.00'
+          ) as Numeric<10, 2>,
+          recipientFullName: dto.deliveryMethod === 'DELIVERY' ? dto.recipientFullName!.trim() : null,
+          recipientPhone: dto.deliveryMethod === 'DELIVERY' ? dto.recipientPhone!.trim() : null,
+          deliveryCity: dto.deliveryMethod === 'DELIVERY' ? dto.deliveryCity!.trim() : null,
+          deliveryArea: dto.deliveryMethod === 'DELIVERY' ? dto.deliveryArea!.trim() : null,
+          deliveryStreet: dto.deliveryMethod === 'DELIVERY' ? dto.deliveryStreet!.trim() : null,
+          deliveryBuilding: dto.deliveryMethod === 'DELIVERY' ? (dto.deliveryBuilding?.trim() || null) : null,
+          deliveryNotes: dto.deliveryMethod === 'DELIVERY' ? (dto.deliveryNotes?.trim() || null) : null,
           status: 'PENDING_PAYMENT',
         });
 
@@ -223,6 +241,8 @@ export class OrdersService {
       return {
         ...order,
         unitPrice: money(order.unitPrice),
+        deliveryFee: money(order.deliveryFee),
+        total: money(order.unitPrice) + money(order.deliveryFee),
         trackingPath:
           `/track/${order.trackingToken}`,
         targetBinCode:

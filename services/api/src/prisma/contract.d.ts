@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'3045bb9ca0d17efede3787af38d550da38c09b92b9c4f16463c6603ffe1c7e18'>;
+  StorageHashBase<'fad88339d0e3b6b3327f7fa321945c0c26efd78b4b8177ff13d342fe349cfd3c'>;
 export type ExecutionHash =
   ExecutionHashBase<'2137b12867ee3f709c58290387738832378b47ba65e4700d426c8691a59cd9f2'>;
 export type ProfileHash =
@@ -399,6 +399,15 @@ export type FieldOutputTypes = {
       readonly preferenceId: CodecTypes['pg/uuid@1']['output'];
       readonly selectedPerfumeId: CodecTypes['pg/uuid@1']['output'];
       readonly unitPrice: Numeric<10, 2>;
+      readonly deliveryMethod: CodecTypes['pg/text@1']['output'];
+      readonly deliveryFee: Numeric<10, 2>;
+      readonly recipientFullName: CodecTypes['pg/text@1']['output'] | null;
+      readonly recipientPhone: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryCity: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryStreet: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryBuilding: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryNotes: CodecTypes['pg/text@1']['output'] | null;
       readonly status:
         | 'CREATED'
         | 'PENDING_PAYMENT'
@@ -729,6 +738,15 @@ export type FieldInputTypes = {
       readonly preferenceId: CodecTypes['pg/uuid@1']['input'];
       readonly selectedPerfumeId: CodecTypes['pg/uuid@1']['input'];
       readonly unitPrice: CodecTypes['pg/numeric@1']['input'];
+      readonly deliveryMethod: CodecTypes['pg/text@1']['input'];
+      readonly deliveryFee: CodecTypes['pg/numeric@1']['input'];
+      readonly recipientFullName: CodecTypes['pg/text@1']['input'] | null;
+      readonly recipientPhone: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryCity: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryStreet: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryBuilding: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryNotes: CodecTypes['pg/text@1']['input'] | null;
       readonly status:
         | 'CREATED'
         | 'PENDING_PAYMENT'
@@ -1052,9 +1070,18 @@ export type StorageColumnTypes = {
       readonly contactEmail: CodecTypes['pg/text@1']['output'] | null;
       readonly contactPhone: CodecTypes['pg/text@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly deliveryArea: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryBuilding: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryCity: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryFee: Numeric<10, 2>;
+      readonly deliveryMethod: CodecTypes['pg/text@1']['output'];
+      readonly deliveryNotes: CodecTypes['pg/text@1']['output'] | null;
+      readonly deliveryStreet: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly orderNumber: CodecTypes['pg/text@1']['output'];
       readonly preferenceId: CodecTypes['pg/uuid@1']['output'];
+      readonly recipientFullName: CodecTypes['pg/text@1']['output'] | null;
+      readonly recipientPhone: CodecTypes['pg/text@1']['output'] | null;
       readonly selectedPerfumeId: CodecTypes['pg/uuid@1']['output'];
       readonly source: 'WEB' | 'MOBILE' | 'KIOSK';
       readonly status:
@@ -1382,9 +1409,18 @@ export type StorageColumnInputTypes = {
       readonly contactEmail: CodecTypes['pg/text@1']['input'] | null;
       readonly contactPhone: CodecTypes['pg/text@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly deliveryArea: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryBuilding: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryCity: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryFee: CodecTypes['pg/numeric@1']['input'];
+      readonly deliveryMethod: CodecTypes['pg/text@1']['input'];
+      readonly deliveryNotes: CodecTypes['pg/text@1']['input'] | null;
+      readonly deliveryStreet: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly orderNumber: CodecTypes['pg/text@1']['input'];
       readonly preferenceId: CodecTypes['pg/uuid@1']['input'];
+      readonly recipientFullName: CodecTypes['pg/text@1']['input'] | null;
+      readonly recipientPhone: CodecTypes['pg/text@1']['input'] | null;
       readonly selectedPerfumeId: CodecTypes['pg/uuid@1']['input'];
       readonly source: 'WEB' | 'MOBILE' | 'KIOSK';
       readonly status:
@@ -1727,6 +1763,15 @@ export namespace Models {
     preferenceId: CodecTypes['pg/uuid@1']['output'];
     selectedPerfumeId: CodecTypes['pg/uuid@1']['output'];
     unitPrice: Numeric<10, 2>;
+    deliveryMethod: CodecTypes['pg/text@1']['output'];
+    deliveryFee: Numeric<10, 2>;
+    recipientFullName: CodecTypes['pg/text@1']['output'] | null;
+    recipientPhone: CodecTypes['pg/text@1']['output'] | null;
+    deliveryCity: CodecTypes['pg/text@1']['output'] | null;
+    deliveryArea: CodecTypes['pg/text@1']['output'] | null;
+    deliveryStreet: CodecTypes['pg/text@1']['output'] | null;
+    deliveryBuilding: CodecTypes['pg/text@1']['output'] | null;
+    deliveryNotes: CodecTypes['pg/text@1']['output'] | null;
     status:
       | 'CREATED'
       | 'PENDING_PAYMENT'
@@ -3137,6 +3182,60 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/numeric@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+                readonly deliveryMethod: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PICKUP'>;
+                  };
+                };
+                readonly deliveryFee: {
+                  readonly nativeType: 'numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/numeric@1', 0>;
+                  };
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+                readonly recipientFullName: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly recipientPhone: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly deliveryCity: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly deliveryArea: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly deliveryStreet: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly deliveryBuilding: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly deliveryNotes: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly status: {
                   readonly nativeType: 'text';
@@ -5594,6 +5693,46 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 10; readonly scale: 2 };
                 };
               };
+              readonly deliveryMethod: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryFee: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly recipientFullName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recipientPhone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryCity: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryArea: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryStreet: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryBuilding: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deliveryNotes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -5742,6 +5881,15 @@ type ContractBase = Omit<
                 readonly preferenceId: { readonly column: 'preferenceId' };
                 readonly selectedPerfumeId: { readonly column: 'selectedPerfumeId' };
                 readonly unitPrice: { readonly column: 'unitPrice' };
+                readonly deliveryMethod: { readonly column: 'deliveryMethod' };
+                readonly deliveryFee: { readonly column: 'deliveryFee' };
+                readonly recipientFullName: { readonly column: 'recipientFullName' };
+                readonly recipientPhone: { readonly column: 'recipientPhone' };
+                readonly deliveryCity: { readonly column: 'deliveryCity' };
+                readonly deliveryArea: { readonly column: 'deliveryArea' };
+                readonly deliveryStreet: { readonly column: 'deliveryStreet' };
+                readonly deliveryBuilding: { readonly column: 'deliveryBuilding' };
+                readonly deliveryNotes: { readonly column: 'deliveryNotes' };
                 readonly status: { readonly column: 'status' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };

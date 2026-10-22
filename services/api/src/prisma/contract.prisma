@@ -618,8 +618,24 @@ model Order {
     references: [id]
   )
 
+
   // Snapshot of perfume price when order was made.
   unitPrice Numeric(10, 2)
+
+  // Delivery method and fee
+  deliveryMethod String @default("PICKUP")
+  deliveryFee Numeric(10, 2) @default(0)
+
+  // Recipient information
+  recipientFullName String?
+  recipientPhone String?
+
+  // Delivery address
+  deliveryCity String?
+  deliveryArea String?
+  deliveryStreet String?
+  deliveryBuilding String?
+  deliveryNotes String?
 
   status OrderStatus @default(CREATED)
 
