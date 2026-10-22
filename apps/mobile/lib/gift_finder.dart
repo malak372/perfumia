@@ -5,7 +5,9 @@ const _wine = Color(0xFF8F3E4D);
 const _paper = Color(0xFFFFFAF8);
 
 class GiftFinderPage extends StatefulWidget {
-  const GiftFinderPage({super.key});
+  const GiftFinderPage({super.key, this.initialRecipientName = '', this.initialBudget = ''});
+  final String initialRecipientName;
+  final String initialBudget;
   @override
   State<GiftFinderPage> createState() => _GiftFinderPageState();
 }
@@ -13,14 +15,62 @@ class GiftFinderPage extends StatefulWidget {
 class _GiftFinderPageState extends State<GiftFinderPage> {
   final recipient = TextEditingController();
   final age = TextEditingController();
-  final budget = TextEditingController(text: '90');
-  final notes = TextEditingController();
+  final budget = TextEditingController();
+  final extraDetails = TextEditingController();
+  final Set<String> selectedNotes = {};
+  final Set<String> selectedFamilies = {};
+  List<String> noteOptions = [];
+  List<String> familyOptions = [];
+  bool loadingCatalog = true;
   final dislikes = TextEditingController();
   final email = TextEditingController();
   final phone = TextEditingController();
   final message = TextEditingController();
   String? occasion, personality, style;
   String taste = 'discover';
+
+  @override
+  void initState() {
+    super.initState();
+    recipient.text = widget.initialRecipientName;
+    budget.text = widget.initialBudget;
+    loadCatalog();
+  }
+
+  Future<void> loadCatalog() async {
+    try {
+      final perfumes = await PerfumiaApi.instance.perfumes();
+      final families = <String>{};
+      final counts = <String, int>{};
+      for (final raw in perfumes) {
+        if (raw is! Map) continue;
+        final perfume = Map<String, dynamic>.from(raw);
+        if (perfume['active'] == false || perfume['inStock'] == false) continue;
+        final family = perfume['fragranceFamily']?.toString().trim() ?? '';
+        if (family.isNotEmpty) families.add(family);
+        final notes = perfume['notes'];
+        if (notes is List) {
+          for (final rawNote in notes) {
+            final note = rawNote.toString().trim();
+            if (note.isNotEmpty) counts[note] = (counts[note] ?? 0) + 1;
+          }
+        }
+      }
+      final orderedNotes = counts.keys.toList()
+        ..sort((a, b) {
+          final byCount = counts[b]!.compareTo(counts[a]!);
+          return byCount != 0 ? byCount : a.compareTo(b);
+        });
+      if (!mounted) return;
+      setState(() {
+        familyOptions = families.take(12).toList();
+        noteOptions = orderedNotes.take(18).toList();
+        loadingCatalog = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loadingCatalog = false);
+    }
+  }
   String messageType = 'TEXT';
   int step = 0;
   bool busy = false;
@@ -30,7 +80,7 @@ class _GiftFinderPageState extends State<GiftFinderPage> {
   Map<String, dynamic>? order;
   @override
   void dispose() {
-    for (final item in [recipient, age, budget, notes, dislikes, email, phone, message]) {
+    for (final item in [recipient, age, budget, extraDetails, dislikes, email, phone, message]) {
       item.dispose();
     }
     super.dispose();
@@ -48,6 +98,20 @@ class _GiftFinderPageState extends State<GiftFinderPage> {
       Wrap(spacing: 8, runSpacing: 7, children: options.map((option) => ChoiceChip(
         label: Text(option), selected: selectedValue == option, onSelected: (_) => setState(() => choose(option)),
       )).toList()), const SizedBox(height: 12),
+    ]);
+
+  Widget multiChoice(String title, List<String> options, Set<String> selected) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.only(bottom: 9, top: 10), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+      if (loadingCatalog) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())
+      else if (options.isEmpty) const Text('Options will appear when perfumes are available in the catalog.')
+      else Wrap(spacing: 8, runSpacing: 7, children: options.map((option) => FilterChip(
+        label: Text(option), selected: selected.contains(option), onSelected: (chosen) => setState(() {
+          if (chosen) { if (selected.length < 20) selected.add(option); }
+          else { selected.remove(option); }
+        }),
+      )).toList()),
+      const SizedBox(height: 14),
     ]);
 
   void warning(String text) => setState(() => error = text);
@@ -68,15 +132,16 @@ class _GiftFinderPageState extends State<GiftFinderPage> {
         if (taste == 'discover') 'The buyer does not know the recipient fragrance preferences; do not assume fragrance tastes.',
         if (taste == 'discover' && personality != null) 'Personality: $personality.',
         if (taste == 'discover' && style != null) 'Personal style: $style.',
-        if (taste == 'know' && dislikes.text.trim().isNotEmpty) 'Avoid: ${dislikes.text.trim()}.',
+        if (taste == 'know' && dislikes.text.trim().isNotEmpty) 'Recipient dislikes these scents: ${dislikes.text.trim()}.',
+        if (taste == 'know' && extraDetails.text.trim().isNotEmpty) 'Other known details: ${extraDetails.text.trim()}.',
       ].join(' ');
       final res = await PerfumiaApi.instance.recommend({
         'recipientName': recipient.text.trim(),
         'budget': b,
         if (a != null) 'age': a,
         if (description.isNotEmpty) 'description': description.substring(0, description.length > 500 ? 500 : description.length),
-        if (taste == 'know' && notes.text.trim().isNotEmpty)
-          'preferredNotes': notes.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).take(20).toList(),
+        'preferredNotes': taste == 'know' ? selectedNotes.take(20).toList() : <String>[],
+        'fragrancePreferences': taste == 'know' ? selectedFamilies.take(20).toList() : <String>[],
       });
       final results = res['recommendations'];
       if (!mounted) return;
@@ -147,21 +212,30 @@ class _GiftFinderPageState extends State<GiftFinderPage> {
         const SizedBox(height: 22),
         if (step == 0) ...[
           field('Recipient name', recipient), field('Age (optional)', age, keyboard: TextInputType.number),
-          field('Budget', budget, keyboard: TextInputType.number),
+          field('Maximum perfume price', budget, keyboard: TextInputType.number),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 14),
+            child: Text(
+              'This is the maximum amount you want to spend. Perfumes priced at or below this amount can be recommended.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF766A70)),
+            ),
+          ),
           choice('Occasion', ['Birthday', 'Anniversary', 'Thank you', 'Just because'], occasion, (v) => occasion = v),
         ],
         if (step == 1) ...[
           choice('Do you know their scent preferences?', ['discover', 'know'], taste, (v) => taste = v),
           if (taste == 'discover') ...[
-            choice('Their personality', ['Calm', 'Confident', 'Elegant', 'Cheerful'], personality, (v) => personality = v),
-            choice('Their style', ['Classic', 'Minimal', 'Modern', 'Expressive'], style, (v) => style = v),
+            choice('Their personality (optional)', ['calm', 'confident', 'elegant', 'cheerful'], personality, (v) => personality = v),
+            choice('Their style (optional)', ['classic', 'minimal', 'modern', 'expressive'], style, (v) => style = v),
           ] else ...[
-            field('Favorite scent notes (comma-separated)', notes),
-            field('Scents to avoid', dislikes, lines: 2),
+            multiChoice('Fragrance families in our collection', familyOptions, selectedFamilies),
+            multiChoice('Notes from available fragrances', noteOptions, selectedNotes),
+            field('Any scents they dislike? (optional)', dislikes, lines: 2),
+            field('Anything else you know? (optional)', extraDetails, lines: 2),
           ],
         ],
         if (step == 2) ...[
-          const Text('Chosen from PERFUMIA perfumes available through our recommendation service.'),
+          const Text('Up to three suggestions from in-stock PERFUMIA perfumes within your maximum budget. Preferences guide matching; they are not guaranteed strict exclusions.'),
           const SizedBox(height: 12), results(),
         ],
         if (step == 3) ...[

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { createGuestOrder, getRecommendations, uploadGiftVoice } from '../../shared/api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createGuestOrder, createPaymentIntent, generateGiftMessage, getRecommendations, uploadGiftVoice } from '../../shared/api'
 import { readSession } from '../../shared/auth'
 import type { CreatedOrder, Perfume, RecommendationItem, RecommendationResponse } from '../../shared/types'
 import { ArrowUpRight, Check, ChevronLeft, Sparkles, X } from '../../shared/Icons'
@@ -28,6 +28,73 @@ const styles = [
 ] as const
 const progress: Record<Stage, number> = { profile: 20, scent: 42, results: 64, checkout: 86, success: 100 }
 const formatPrice = (value: number | string) => `$${Number(value).toFixed(2)}`
+
+// Keep fragrance copy rooted in actual catalog notes, without reusing the same
+// generic paragraph for every perfume or implying an unverified wear experience.
+const noteDescriptions: { test: RegExp; phrase: string }[] = [
+  { test: /pistachio/i, phrase: 'a creamy, gently nutty accent' },
+  { test: /vanilla/i, phrase: 'a soft and comforting sweetness' },
+  { test: /peach/i, phrase: 'a juicy, sun-ripened fruit character' },
+  { test: /citrus|bergamot|lemon|orange|grapefruit|mandarin/i, phrase: 'a fresh, sparkling lift' },
+  { test: /rose/i, phrase: 'a romantic floral softness' },
+  { test: /jasmine|white floral|tuberose/i, phrase: 'a luminous floral quality' },
+  { test: /floral|flower|blossom|peony|violet/i, phrase: 'a delicate floral touch' },
+  { test: /amber/i, phrase: 'a warm, resinous richness' },
+  { test: /musk/i, phrase: 'a soft and smooth finish' },
+  { test: /oud|wood|sandal|cedar/i, phrase: 'a grounded, woody depth' },
+  { test: /patchouli/i, phrase: 'an earthy depth' },
+  { test: /caramel|chocolate|praline|honey|toffee/i, phrase: 'a delicious, dessert-like richness' },
+  { test: /berry|berries|raspberry|strawberry|cherry/i, phrase: 'a lively, fruity sweetness' },
+  { test: /apple|pear|fruit/i, phrase: 'a crisp, juicy brightness' },
+  { test: /spice|cinnamon|cardamom|pepper/i, phrase: 'a fragrant, spicy warmth' },
+  { test: /aquatic|marine|sea|water/i, phrase: 'a refreshing, airy feel' },
+]
+
+function naturalJoin(items: string[]): string {
+  if (items.length < 2) return items[0] || ''
+  if (items.length === 2) return `${items[0]} and ${items[1]}`
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
+}
+
+function fragranceIntro(perfume: Perfume): string {
+  const notes = Array.from(new Set((perfume.notes || []).map(n => n.trim()).filter(Boolean))).slice(0, 4)
+  const family = (perfume.fragranceFamily || '').trim()
+  const kind = family.toLowerCase()
+  // Use an existing editorial scent description when the catalog provides one.
+  // Skip packaging, manufacturing, ingredients and shipping copy.
+  const catalog = [perfume.shortDescription, perfume.description].filter(Boolean).join(' ')
+  const sentences = catalog.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter(sentence =>
+    sentence.length >= 40 && sentence.length <= 260 &&
+    !/(bottle|packag|spray|product details|collection|travel|manufactur|alcohol|aqua|flammable|ingredient|\bml\b|fl\.?\s?oz|china|warning|external use|volume:|brand:|delivery)/i.test(sentence) &&
+    /(scent|fragrance|aroma|notes?|floral|fruit|warm|fresh|sweet|wood|amber|musk|vanilla|citrus|perfume)/i.test(sentence),
+  )
+  const editorial = sentences.slice(0, 4).join(' ')
+  const count = editorial.trim().split(/\s+/).length
+  if (count >= 50 && count <= 100) return editorial
+
+  if (notes.length >= 2) {
+    const has = (part: RegExp) => notes.some(note => part.test(note))
+    const noteText = naturalJoin(notes.slice(0, 3).map(note => note.toLowerCase()))
+    // Distinct narrative for familiar note combinations, grounded only in listed notes.
+    if (has(/pistachio/i) && has(/vanilla/i))
+      return `Creamy pistachio and soft vanilla give this ${kind || 'gourmand'} fragrance its inviting, dessert-inspired personality. The nutty quality of pistachio meets vanilla's gentle sweetness, while ${has(/citrus|bergamot|lemon|orange/i) ? 'a touch of citrus adds a bright, lively contrast to the warmer notes' : 'the other listed notes add contrast to the comforting blend'}. The result suggests a playful yet cozy scent profile: a lovely option to explore for someone drawn to sweet, gourmand fragrances with a little character.`
+    if (has(/peach/i) && has(/floral|rose|jasmine|flower/i))
+      return `Juicy peach brings a cheerful, fruity sparkle to this ${kind || 'fruity floral'} fragrance, balanced by the gentle softness of floral notes. ${has(/musk/i) ? 'Musk adds a smooth, subtle touch that rounds out the sweeter accents.' : 'The combination keeps the fruit and floral qualities in balance.'} Together, the listed notes suggest a lighthearted and romantic scent personality—bright enough to feel playful, yet soft enough to feel graceful. It is an appealing profile for someone who enjoys fresh fruit with a delicate floral twist.`
+    if (has(/amber/i) && has(/floral|rose|jasmine|flower/i))
+      return `Warm amber meets delicate floral notes in this ${kind || 'floral amber'} fragrance, creating a contrast between soft petals and a richer, enveloping warmth. ${has(/musk/i) ? 'A touch of musk smooths the composition, lending the blend a gentle, understated finish.' : 'The remaining notes add their own dimension to the floral warmth.'} Rather than leaning entirely fresh or entirely deep, its listed notes suggest an elegant balance of softness and richness. A beautiful scent direction for someone who appreciates classic florals with a warmer side.`
+    const details = notes.slice(0, 3).map(note => {
+      const impression = noteDescriptions.find(entry => entry.test.test(note))?.phrase
+      return impression ? `${note.toLowerCase()} brings ${impression}` : `${note.toLowerCase()} adds another facet`
+    })
+    const mood = /gourmand|sweet/i.test(kind) ? 'comforting and indulgent' : /fruit/i.test(kind) ? 'bright and inviting' : /floral/i.test(kind) ? 'soft and graceful' : /woody|amber|spicy/i.test(kind) ? 'warm and composed' : /fresh|citrus|aquatic/i.test(kind) ? 'fresh and lively' : 'balanced and expressive'
+    return `A ${mood} ${kind || 'fragrance'} built around ${noteText}. ${details.join('; ')}. These elements offer contrasting textures within the fragrance's listed scent profile, giving it a character of its own. For someone choosing a gift, the combination is worth considering for its particular mix of notes—not simply because it belongs to a popular fragrance family.`
+  }
+  if (notes.length === 1) {
+    const impression = noteDescriptions.find(entry => entry.test.test(notes[0]))?.phrase
+    return `This ${kind || 'fragrance'} features ${notes[0].toLowerCase()} among its listed notes${impression ? `, bringing ${impression}` : ''}. It is a useful starting point for discovering the fragrance's character, especially if that note is already a favorite. The remaining layers have not been described in our catalog, so we prefer to keep the introduction focused on the details we can confirm.`
+  }
+  return editorial || `Part of our ${family || 'curated'} fragrance selection, this perfume has not yet been given a detailed scent profile in our catalog. We would rather keep the description accurate than invent notes or promise how it will smell. More fragrance details will help make this choice easier to compare with the others.`
+}
 
 function ChoiceGrid({ items, value, onChoose, className = '' }: {
   items: readonly { value: string; label: string; hint?: string }[]
@@ -63,8 +130,18 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   const [selected, setSelected] = useState<RecommendationItem | null>(null)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [messageType, setMessageType] = useState<'NONE' | 'TEXT' | 'VOICE'>('TEXT')
+  const [messageType, setMessageType] = useState<'TEXT' | 'VOICE'>('TEXT')
   const [messageText, setMessageText] = useState('')
+  const [recordedAudio, setRecordedAudio] = useState<File | null>(null)
+  const audioPreviewUrl = useMemo(() => recordedAudio ? URL.createObjectURL(recordedAudio) : '', [recordedAudio])
+  useEffect(() => () => { if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl) }, [audioPreviewUrl])
+  const [recording, setRecording] = useState(false)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const [payBusy, setPayBusy] = useState(false)
+  const [paymentError, setPaymentError] = useState('')
+  const paymentMount = useRef<HTMLDivElement | null>(null)
+  const stripeRef = useRef<any>(null)
+  const cardRef = useRef<any>(null)
   const [order, setOrder] = useState<CreatedOrder | null>(null)
   const [voiceReady, setVoiceReady] = useState(false)
   const [voiceBusy, setVoiceBusy] = useState(false)
@@ -92,6 +169,23 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
       .slice(0, 18).map(item => item.name)
   }, [perfumes])
   const maxBudget = useMemo(() => Math.max(250, Math.ceil(Math.max(0, ...perfumes.map(p => Number(p.price) || 0)) / 25) * 25), [perfumes])
+  const [suggesting, setSuggesting] = useState(false)
+  const suggestMessage = async () => {
+    setSuggesting(true)
+    setError('')
+    try {
+      const response = await generateGiftMessage({
+        recipientName: recipientName.trim(),
+        occasion: occasion || undefined,
+        personality: personality || undefined,
+        personalStyle: personalStyle || undefined,
+      })
+      setMessageText(response.message)
+    } catch (e) {
+      setError('Could not prepare a suggestion right now. You can write your own message or try again.')
+    } finally { setSuggesting(false) }
+  }
+
   const isSignedIn = readSession()?.user.role === 'USER'
 
   useEffect(() => {
@@ -110,7 +204,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     setStage('profile'); setRecipientName(''); setAge(''); setOccasion(undefined); setPersonality(undefined); setTastePath(null); setPersonalStyle(undefined); setAvoidScents('')
     setBudget(90); setNotes([]); setFamilies([]); setDescription(''); setResult(null); setSelected(null)
     setEmail(''); setPhone(''); setMessageType('TEXT'); setMessageText(''); setOrder(null)
-    setVoiceReady(false); setVoiceError(''); setError('')
+    setVoiceReady(false); setVoiceError(''); setRecordedAudio(null); setPaymentError(''); setError('')
   }
   const close = () => { if (busy || voiceBusy) return; onClose(); reset() }
   const continueToScent = () => {
@@ -155,10 +249,11 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     }
     if (!email.trim() && !isSignedIn) { setError('An email address is required for guest orders.'); return }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address.'); return }
-    if (messageType === 'TEXT' && !messageText.trim()) { setError('Please write a message, or choose No message.'); return }
+    if (messageType === 'TEXT' && !messageText.trim()) { setError('Please add a personal message.'); return }
+    if (messageType === 'VOICE' && !recordedAudio) { setError('Please record or upload a voice message before continuing.'); return }
     setBusy(true); setError('')
     try {
-      const created = await createGuestOrder({
+      const created = order || await createGuestOrder({
         preferenceId: result.preferenceId,
         recommendationRunId: result.recommendationRunId,
         selectedPerfumeId: selected.perfume.id,
@@ -168,18 +263,84 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
         giftMessageType: messageType,
         messageText: messageType === 'TEXT' ? messageText.trim() : undefined,
       }, result.guestToken)
-      setOrder(created); setStage('success')
+      setOrder(created)
+      if (messageType === 'VOICE' && recordedAudio && !voiceReady) {
+        try {
+          await uploadGiftVoice(created.id, recordedAudio, result.guestToken)
+          setVoiceReady(true)
+          setVoiceError('')
+        } catch (uploadError) {
+          const reason = uploadError instanceof Error ? uploadError.message : 'Voice upload failed.'
+          setVoiceError(reason)
+          setError(`Your order was saved, but the voice note could not be uploaded: ${reason} Please retry to finish without creating another order.`)
+          return
+        }
+      }
+      setStage('success')
     } catch (e) { setError(e instanceof Error ? e.message : 'We couldn’t create your order. Please try again.') }
     finally { setBusy(false) }
   }
 
-  async function uploadVoice(file?: File) {
-    if (!order || !file) return
+  async function startRecording() {
+    setVoiceError('')
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Microphone recording requires HTTPS and a supported browser.')
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      const chunks: BlobPart[] = []
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+      recorder.onstop = () => {
+        const mime = recorder.mimeType || 'audio/webm'
+        const file = new File([new Blob(chunks, { type: mime })], `gift-message.${mime.includes('mp4') ? 'm4a' : 'webm'}`, { type: mime })
+        if (file.size > 10 * 1024 * 1024) setVoiceError('Recording exceeds 10 MB. Please record a shorter message.')
+        else { setRecordedAudio(file); setVoiceReady(false) }
+        stream.getTracks().forEach(track => track.stop())
+        setRecording(false)
+      }
+      recorderRef.current = recorder
+      recorder.start()
+      setRecording(true)
+    } catch (e) { setVoiceError(e instanceof Error ? e.message : 'Microphone permission was denied.') }
+  }
+  function stopRecording() { recorderRef.current?.stop() }
+
+  async function payNow() {
+    if (!order) return
+    setPayBusy(true); setPaymentError('')
+    try {
+      const key = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+      if (!key) throw new Error('Stripe publishable key is missing. Set VITE_STRIPE_PUBLISHABLE_KEY in the web environment.')
+      if (!(window as any).Stripe) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script'); script.src = 'https://js.stripe.com/v3/'
+          script.onload = () => resolve(); script.onerror = () => reject(new Error('Could not load Stripe.'))
+          document.head.appendChild(script)
+        })
+      }
+      const intent = await createPaymentIntent(order.id, result?.guestToken)
+      const stripe = (window as any).Stripe(key)
+      stripeRef.current = stripe
+      if (!cardRef.current) {
+        const card = stripe.elements().create('card', { hidePostalCode: false })
+        if (!paymentMount.current) throw new Error('Payment form is unavailable.')
+        card.mount(paymentMount.current)
+        cardRef.current = card
+      }
+      const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(intent.clientSecret, { payment_method: { card: cardRef.current } })
+      if (stripeError) throw new Error(stripeError.message || 'Payment could not be completed.')
+      if (paymentIntent?.status === 'succeeded') setPaymentError('Payment confirmed by Stripe. Your order status will update after webhook processing.')
+      else setPaymentError('Payment status: ' + (paymentIntent?.status || 'processing'))
+    } catch (e) { setPaymentError(e instanceof Error ? e.message : 'Payment failed. Please retry.') }
+    finally { setPayBusy(false) }
+  }
+
+  function chooseVoiceFile(file?: File) {
+    if (!file) return
     if (file.size > 10 * 1024 * 1024) { setVoiceError('Please choose an audio file smaller than 10 MB.'); return }
-    setVoiceBusy(true); setVoiceError('')
-    try { await uploadGiftVoice(order.id, file, result?.guestToken); setVoiceReady(true) }
-    catch (e) { setVoiceError(e instanceof Error ? e.message : 'Could not upload the voice note.') }
-    finally { setVoiceBusy(false) }
+    if (!file.size) { setVoiceError('This audio file is empty.'); return }
+    setVoiceError('')
+    setRecordedAudio(file)
+    setVoiceReady(false)
   }
 
   if (!open) return null
@@ -267,7 +428,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <p className="finder-lead">Here are the closest matches from our current inventory. Choose the fragrance that feels just right.</p>
           <div className="recommendation-list">{result.recommendations?.map((item, index) => <button type="button" key={item.id} className={`recommendation-card ${selected?.id === item.id ? 'selected' : ''}`} onClick={() => setSelected(item)} aria-pressed={selected?.id === item.id}>
             <span className="recommendation-rank">0{index + 1}</span><div className="recommendation-art"><PerfumeMedia imageUrl={item.perfume.imageUrl} name={item.perfume.name}/></div>
-            <div className="recommendation-copy"><small>{item.perfume.brand} · {item.perfume.fragranceFamily}</small><h3>{item.perfume.name}</h3><p>{item.reason}</p><span>{item.perfume.notes?.slice(0, 3).join(' · ')}</span></div><strong>{formatPrice(item.perfume.price)}</strong><i><Check/></i>
+            <div className="recommendation-copy"><small>{item.perfume.brand} · {item.perfume.fragranceFamily}</small><h3>{item.perfume.name}</h3><p className="recommendation-description">{fragranceIntro(item.perfume)}</p>{item.perfume.notes?.length > 0 && <p className="recommendation-notes"><b>Scent notes:</b> {item.perfume.notes.slice(0, 4).join(' · ')}</p>}</div><strong>{formatPrice(item.perfume.price)}</strong><i><Check/></i>
           </button>)}</div>
           {result.recommendations?.length === 0 && <div className="finder-no-results"><strong>Let’s try another match.</strong><p>There are no available perfumes within the selected budget at the moment. Try increasing your budget or adjusting your preferences.</p><button className="finder-mini-back" type="button" onClick={() => goTo('profile')}><ChevronLeft/> Adjust budget</button></div>}
           {result.recommendationEngine.type === 'RULE_BASED' && result.recommendations.length > 0 && <p className="finder-fineprint">These matches use PERFUMIA’s fragrance matching rules.</p>}
@@ -280,10 +441,10 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <p className="finder-lead">Add your message and contact details to save the order.</p>
           <div className="checkout-summary"><div className="checkout-bottle"><PerfumeMedia imageUrl={selected.perfume.imageUrl} name={selected.perfume.name}/></div><div><small>{selected.perfume.brand}</small><strong>{selected.perfume.name}</strong><span>{selected.perfume.fragranceFamily}</span></div><b>{formatPrice(selected.perfume.price)}</b></div>
           <div className="field-grid two"><label><span>Contact email {isSignedIn ? '(optional)' : '*'}</span><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={readSession()?.user.email || 'you@example.com'} autoComplete="email"/></label><label><span>Phone (optional)</span><input type="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={30} placeholder="+970…"/></label></div>
-          <div className="field-block"><span>Your personal message</span><div className="choice-row three">{([['TEXT', 'Written note'], ['VOICE', 'Voice note'], ['NONE', 'No message']] as const).map(([v, label]) => <button key={v} type="button" className={messageType === v ? 'active' : ''} onClick={() => setMessageType(v)} aria-pressed={messageType === v}>{label}</button>)}</div></div>
-          {messageType === 'TEXT' && <label className="textarea-field"><span>Your message for {recipientName}</span><textarea maxLength={1000} value={messageText} onChange={e => setMessageText(e.target.value)} placeholder={`Something lovely just for you, ${recipientName}…`}/></label>}
-          {messageType === 'VOICE' && <div className="voice-note-info"><Sparkles/><span><strong>Voice note</strong><small>After creating the order, upload your recording (up to 10 MB). It will be saved to the backend.</small></span></div>}
-          <button className="finder-next" type="button" disabled={busy} onClick={submitOrder}>{busy ? 'Saving your order…' : 'Create order'} <ArrowUpRight/></button>
+          <div className="field-block"><span>Your personal message</span><div className="choice-row three">{([['TEXT', 'Written note'], ['VOICE', 'Voice note']] as const).map(([v, label]) => <button key={v} type="button" className={messageType === v ? 'active' : ''} onClick={() => setMessageType(v)} aria-pressed={messageType === v}>{label}</button>)}</div></div>
+          {messageType === 'TEXT' && <div><label className="textarea-field"><span>Write your own message for {recipientName}</span><textarea maxLength={1000} value={messageText} onChange={e => setMessageText(e.target.value)} placeholder="Write a heartfelt message in your own words…"/></label><div style={{ marginTop: 10, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}><button type="button" disabled={busy || suggesting || !!order} onClick={suggestMessage} style={{ display: 'inline-flex', flex: '0 0 auto', width: 'auto', minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid #d9b8bc', background: '#fcf7f7', color: '#995169', borderRadius: 8, padding: '7px 11px', fontSize: 12, lineHeight: '18px', cursor: 'pointer' }}><span style={{ width: 15, height: 15, display: 'inline-flex', flexShrink: 0 }}><Sparkles/></span>{suggesting ? 'Preparing your message…' : 'Suggest a Message'}</button><span style={{ color: '#927b80', fontSize: 12 }}>Optional · Based on the gift occasion · Fully editable</span></div></div>}
+          {messageType === 'VOICE' && <div className="voice-note-info"><Sparkles/><div><strong>Your voice message</strong><p>Record a message or select an audio file here, before creating your order (up to 10 MB).</p><button type="button" disabled={busy || !!order} onClick={recording ? stopRecording : startRecording}>{recording ? 'Stop recording' : 'Start recording'}</button><label style={{ display: 'block', marginTop: 12 }}><span>Or upload an audio file</span><input type="file" accept="audio/*,.mp3,.m4a,.mp4,.wav,.webm,.ogg" disabled={busy || recording || !!order} onChange={e => { chooseVoiceFile(e.target.files?.[0]); e.target.value = '' }} /></label>{recordedAudio && <div style={{ marginTop: 12 }}><p>Selected: {recordedAudio.name}</p><audio controls src={audioPreviewUrl} style={{ maxWidth: '100%', width: '100%' }}/>{!order && <button type="button" onClick={() => { setRecordedAudio(null); setVoiceReady(false) }}>Remove audio</button>}</div>}{voiceError && <p role="alert">{voiceError}</p>}</div></div>}
+          <button className="finder-next" type="button" disabled={busy || recording || (messageType === 'VOICE' && !recordedAudio)} onClick={submitOrder}>{busy ? 'Saving your gift…' : order ? 'Retry voice upload' : 'Create Order'} <ArrowUpRight/></button>
           <p className="payment-note">Creating an order does not charge a payment. Your order will be pending payment.</p>
         </>}
 
@@ -291,8 +452,8 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           <div className="order-ticket"><span>Order number</span><strong>{order.orderNumber}</strong><small>Status · {order.status.replaceAll('_', ' ')}</small></div>
           {order.trackingToken && <div className="track-hint">Tracking token: <code>{order.trackingToken}</code></div>}
           {order.trackingToken && <button type="button" className="button button-ghost order-copy" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/?trackingToken=${encodeURIComponent(order.trackingToken || '')}#track`)}>Copy tracking link</button>}
-          {messageType === 'VOICE' && <div className="voice-upload"><label><span>Upload your voice message</span><input type="file" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" disabled={voiceBusy || voiceReady} onChange={e => uploadVoice(e.target.files?.[0])}/></label>{voiceBusy && <p>Uploading recording…</p>}{voiceReady && <p className="voice-upload-success">✓ Your recording is saved with this gift.</p>}{voiceError && <p className="finder-error" role="alert">{voiceError}</p>}</div>}
-          <p className="payment-note">Payment is a separate step and has not been completed yet.</p>
+          {messageType === 'VOICE' && voiceReady && <p className="voice-upload-success">✓ Your voice message was saved with your order.</p>}
+          <div className="voice-upload"><strong>Secure card payment</strong><p>Enter your card details to pay through Stripe.</p><div ref={paymentMount} style={{ padding: '14px', border: '1px solid #dec7c6', borderRadius: '10px', margin: '12px 0' }} /><button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Processing…' : 'Pay securely with Stripe'}</button>{paymentError && <p role="status">{paymentError}</p>}</div>
           <button type="button" className="finder-next" onClick={close}>Return to the collection <ArrowUpRight/></button>
         </div>}
         {error && <div className="finder-error" role="alert">{error}</div>}

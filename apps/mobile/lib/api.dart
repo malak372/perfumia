@@ -7,7 +7,18 @@ class PerfumiaApi {
   static const defaultUrl = 'https://perfumia-production.up.railway.app';
   static const baseUrl = String.fromEnvironment('API_URL', defaultValue: defaultUrl);
 
-  final secure = const FlutterSecureStorage();
+  // Session tokens exist only while this app process is running.
+  String? _accessToken;
+  String? _refreshToken;
+
+  Future<void> clearLegacySavedSession() async {
+    const secure = FlutterSecureStorage();
+    await secure.delete(key: 'accessToken');
+    await secure.delete(key: 'refreshToken');
+    _accessToken = null;
+    _refreshToken = null;
+    currentRole = null;
+  }
 
   late final Dio dio = Dio(
     BaseOptions(
@@ -19,7 +30,7 @@ class PerfumiaApi {
     ..interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await secure.read(key: 'accessToken');
+          final token = _accessToken;
           if (token != null) options.headers['Authorization'] = 'Bearer $token';
           handler.next(options);
         },
@@ -30,7 +41,7 @@ class PerfumiaApi {
               original.path.contains('/auth/refresh')) {
             return handler.next(error);
           }
-          final refresh = await secure.read(key: 'refreshToken');
+          final refresh = _refreshToken;
           if (refresh == null) return handler.next(error);
           try {
             final tokens = await Dio(BaseOptions(baseUrl: baseUrl)).post(
@@ -50,27 +61,27 @@ class PerfumiaApi {
 
   Future<void> storeSession(Map<String, dynamic> session) async {
     if (session['accessToken'] != null) {
-      await secure.write(key: 'accessToken', value: session['accessToken'].toString());
+      _accessToken = session['accessToken'].toString();
     }
     if (session['refreshToken'] != null) {
-      await secure.write(key: 'refreshToken', value: session['refreshToken'].toString());
+      _refreshToken = session['refreshToken'].toString();
     }
   }
 
   Future<void> clearLocalSession() async {
-    await secure.delete(key: 'accessToken');
-    await secure.delete(key: 'refreshToken');
+    _accessToken = null;
+    _refreshToken = null;
     currentRole = null;
   }
 
-  Future<bool> get signedIn async => await secure.read(key: 'accessToken') != null;
+  Future<bool> get signedIn async => _accessToken != null;
 
   Future<void> logout() async {
     try {
-      await dio.post('/auth/logout', data: {'refreshToken': await secure.read(key: 'refreshToken')});
+      await dio.post('/auth/logout', data: {'refreshToken': _refreshToken});
     } catch (_) {}
-    await secure.delete(key: 'accessToken');
-    await secure.delete(key: 'refreshToken');
+    _accessToken = null;
+    _refreshToken = null;
     currentRole = null;
   }
 

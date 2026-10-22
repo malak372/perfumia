@@ -158,6 +158,12 @@ export const createGuestOrder = (payload: CreateOrderRequest, guestToken?: strin
     method: 'POST', token: userToken(), guestToken, body: JSON.stringify(payload),
   }).then(order => { window.dispatchEvent(new Event('perfumia-orders-updated')); return order })
 
+export const createPaymentIntent = (orderId: string, guestToken?: string) =>
+  request<{ clientSecret: string; paymentId: string; amount: number; currency: string }>(
+    `/user/payments/orders/${encodeURIComponent(orderId)}/intent`,
+    { method: 'POST', token: userToken(), guestToken },
+  )
+
 export const uploadGiftVoice = (orderId: string, file: File, guestToken?: string) => {
   const form = new FormData()
   form.append('file', file)
@@ -383,3 +389,9 @@ export const removeAdminPerfumeImage = (token: string, id: string) =>
     token, method: 'DELETE',
   })
 export const apiConfig = { API_URL }
+
+/** AI-written, optional gift note using the configured backend TEXT_GENERATION model. */
+export const generateGiftMessage = (payload: { recipientName: string; occasion?: string; personality?: string; personalStyle?: string }) =>
+  request<{ message: string }>('/user/recommendations/gift-message', {
+    method: 'POST', token: userToken(), body: JSON.stringify(payload),
+  })
