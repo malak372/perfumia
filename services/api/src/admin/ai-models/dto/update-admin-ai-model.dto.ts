@@ -32,16 +32,12 @@ export class UpdateAdminAiModelDto {
 
     @IsOptional()
     @IsIn([
-        'OPENAI',
         'GOOGLE',
-        'ANTHROPIC',
-        'OTHER',
+        'OPENROUTER',
     ])
     provider?:
-        | 'OPENAI'
         | 'GOOGLE'
-        | 'ANTHROPIC'
-        | 'OTHER';
+        | 'OPENROUTER';
 
     @IsOptional()
     @IsString()

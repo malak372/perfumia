@@ -76,7 +76,7 @@ export class CreateOrderDto {
 
   /**
    * Personalized text displayed when the recipient scans the gift QR.
-   * Required when giftMessageType is TEXT.
+   * Required when giftMessageType is TEXT; optional alongside VOICE audio.
    */
   @IsOptional()
   @IsString()

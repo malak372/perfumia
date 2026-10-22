@@ -51,11 +51,11 @@ def _install_qt_stubs():
 
 class KeyboardLanguageTests(unittest.TestCase):
     def test_translation_and_original_backend_options(self):
-        self.assertEqual(i18n.tr("Who is this gift for?", "ar"), "لمن هذه الهدية؟")
-        self.assertEqual(i18n.tr("CONTINUE · OPTIONAL", "ar"), "متابعة · اختياري")
+        self.assertEqual(i18n.tr("Who is this gift for?", "ar"), "لمن نختار هذا العطر؟")
+        self.assertEqual(i18n.tr("CONTINUE · OPTIONAL", "ar"), "متابعة دون اختيار")
         self.assertEqual(i18n.tr("Birthday", "en"), "Birthday")
         self.assertEqual(i18n.tr("Birthday", "ar"), "عيد ميلاد")
-        self.assertEqual(i18n.tr("2 selected   ·   page 1 / 3", "ar"), "المحدّد: 2 · الصفحة 1 من 3")
+        self.assertEqual(i18n.tr("2 selected   ·   page 1 / 3", "ar"), "المحدّد 2، الصفحة 1 من 3")
 
     def test_return_closes_editor_without_exiting_or_submitting(self):
         with patch.dict(sys.modules, _install_qt_stubs()):

@@ -1,5 +1,6 @@
 import {
   Controller,
+  Body,
   Get,
   Headers,
   Param,
@@ -21,6 +22,8 @@ import { OptionalAuth } from '../../common/decorators/optional-auth.decorator.js
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { PersonalizationService } from './personalization.service.js';
+import { GiftMessageAiService } from './gift-message-ai.service.js';
+import { SuggestGiftMessageDto } from './dto/suggest-gift-message.dto.js';
 
 /**
  * Provides voice-personalization upload and the public recipient gift page.
@@ -32,7 +35,16 @@ import { PersonalizationService } from './personalization.service.js';
 export class PersonalizationController {
   constructor(
     private readonly service: PersonalizationService,
+    private readonly giftMessageAi: GiftMessageAiService,
   ) {}
+
+  /** Gift-message preview: no order is created. Model keys never leave the server. */
+  @Public()
+  @RateLimit(10, 60_000)
+  @Post('user/personalization/suggest-message')
+  suggestMessage(@Body() input: SuggestGiftMessageDto) {
+    return this.giftMessageAi.suggest(input);
+  }
 
   /**
    * Uploads or replaces the voice message for an order configured as VOICE.

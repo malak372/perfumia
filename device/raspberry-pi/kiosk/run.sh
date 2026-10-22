@@ -13,4 +13,11 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" && -S "/run/user/$(id -u)/w
   export QT_QPA_PLATFORM="wayland"
 fi
 
+# Detect mixed kiosk releases before opening the GUI. This check neither calls
+# Railway nor creates an order; it verifies local Python modules only.
+if ! /usr/bin/python3 "$DIR/verify_kiosk.py"; then
+  echo "PERFUMIA kiosk files are out of sync. Install all files from the same update ZIP." >&2
+  exit 1
+fi
+
 exec /usr/bin/python3 "$DIR/app.py" "$@"

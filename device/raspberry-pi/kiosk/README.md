@@ -4,7 +4,7 @@ A native, animated PyQt5 kiosk designed for 7-inch landscape touchscreens (800×
 
 ## What works
 
-- Live catalog from `GET /user/perfumes` (only active and in-stock perfumes).
+- Live catalog from `GET /user/perfumes` (all active perfumes, including out-of-stock); only in-stock candidates can be recommended or ordered.
 - The web GiftFinder's actual profile choices: **name (required)**, optional age and occasion, and a fragrance budget.
 - The same two-path taste decision: **I know their taste** (live fragrance families and live notes; optional dislikes), or **Help me discover** (optional personality and personal style). Optional further details on both paths.
 - `POST /user/recommendations` with **the exact DTO fields and equivalent description mapping used by the React GiftFinder**. Shows up to three real server-selected recommendations (AI or server-side rule fallback) with live name, brand, family, price, and reason. Displays actual remote product images when safely accessible; otherwise uses the drawn perfume bottle.

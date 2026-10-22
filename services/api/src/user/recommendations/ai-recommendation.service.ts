@@ -425,6 +425,11 @@ export class AiRecommendationService {
         'temperature',
       );
 
+    // Google's generationConfig.responseSchema does not accept the JSON Schema
+    // keyword additionalProperties. OpenRouter's full OUTPUT_SCHEMA remains
+    // unchanged; only the Google-bound schema uses this compatible subset.
+    const googleSchema = JSON.parse(JSON.stringify(OUTPUT_SCHEMA,
+      (key, value) => key === 'additionalProperties' ? undefined : value));
     const generationConfig:
       Record<string, unknown> = {
         maxOutputTokens:
@@ -432,7 +437,7 @@ export class AiRecommendationService {
         responseMimeType:
           'application/json',
         responseSchema:
-          OUTPUT_SCHEMA,
+          googleSchema,
       };
 
     if (temperature !== null) {

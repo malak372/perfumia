@@ -22,7 +22,8 @@ fi
 
 # Noto Arabic improves letter shaping and legibility on the 7-inch display.
 if command -v fc-match >/dev/null 2>&1; then
-  if ! fc-match -f '%{family}\n' 'Noto Sans Arabic' | grep -q 'Noto Sans Arabic'; then
+  if ! fc-match -f '%{family}\n' 'Noto Sans Arabic' | grep -q 'Noto Sans Arabic' \
+     || ! fc-match -f '%{family}\n' 'Noto Naskh Arabic' | grep -q 'Noto Naskh Arabic'; then
     echo 'Installing Arabic font support...'
     sudo apt-get update
     sudo apt-get install -y fonts-noto-core

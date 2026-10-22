@@ -20,10 +20,10 @@ class CatalogBrowseTests(unittest.TestCase):
 
     def test_arabic_product_families_and_buttons(self):
         self.assertEqual(i18n.tr('Fruity Amber', 'ar'), 'فاكهي عنبري')
-        self.assertEqual(i18n.tr('BROWSE THE COLLECTION', 'ar'), 'تصفّح العطور')
+        self.assertEqual(i18n.tr('BROWSE THE COLLECTION', 'ar'), 'تصفّح مجموعة العطور')
         self.assertEqual(i18n.tr('CONTINUE', 'ar'), 'متابعة')
         self.assertEqual(i18n.tr('OUT OF STOCK', 'ar'), 'غير متوفر')
-        self.assertEqual(i18n.tr('7 perfumes  ·  0 in stock', 'ar'), 'إجمالي العطور: 7 · المتوفر: 0')
+        self.assertEqual(i18n.tr('7 perfumes  ·  0 in stock', 'ar'), 'إجمالي العطور 7، والمتوفر 0')
 
 if __name__ == '__main__':
     unittest.main()

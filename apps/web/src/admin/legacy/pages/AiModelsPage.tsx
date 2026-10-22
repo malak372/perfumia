@@ -17,7 +17,7 @@ import { AI_PROVIDERS, AI_PURPOSES } from '../constants/statuses';
 import { useResourceList } from '../features/resources/useResourceList';
 import { getApiError } from '../system/apiError';
 
-const EMPTY = { name: '', provider: 'OPENAI', modelIdentifier: '', purpose: 'PERFUME_RECOMMENDATION', priority: '1' };
+const EMPTY = { name: '', provider: 'GOOGLE', modelIdentifier: '', purpose: 'PERFUME_RECOMMENDATION', priority: '1' };
 
 export function AiModelsPage() {
   const loader = useCallback((params) => adminApi.aiModels.list(params), []);
@@ -56,6 +56,7 @@ export function AiModelsPage() {
     }
   }
 
+  const supportedRows = rows.filter((r) => AI_PROVIDERS.includes(String(r.provider)));
   const columns = [
     { label: 'Model', render: (r) => <div className="primary-cell"><strong>{r.name}</strong><span>{r.modelIdentifier}</span></div> },
     { label: 'Provider', render: (r) => <Badge tone="purple">{r.provider}</Badge> },
@@ -70,7 +71,7 @@ export function AiModelsPage() {
       <PageHeader title="AI models" description="Configure the model registry used by PERFUMIA recommendation and text-generation workflows." actions={<Button onClick={() => setOpen(true)}><Plus size={16} /> Add model</Button>} />
       <Card>
         <FilterBar><SearchInput value={params.search} onChange={(search) => patchParams({ search, page: 1 })} placeholder="Search model or provider" /><select value={params.status} onChange={(e) => patchParams({ status: e.target.value, page: 1 })}><option value="">All states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></FilterBar>
-        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={reload} /> : <><Table columns={columns} rows={rows} /><Pagination {...pagination} onPageChange={(page) => patchParams({ page })} /></>}
+        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={reload} /> : <><Table columns={columns} rows={supportedRows} /><Pagination {...pagination} onPageChange={(page) => patchParams({ page })} /></>}
       </Card>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add AI model" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" form="ai-form" disabled={busy}>{busy ? 'Saving…' : 'Create model'}</Button></>}>
@@ -78,7 +79,7 @@ export function AiModelsPage() {
           <label className="field full-span"><span>Display name</span><input value={form.name} onChange={change('name')} required /></label>
           <label className="field"><span>Provider</span><select value={form.provider} onChange={change('provider')}>{AI_PROVIDERS.map((x) => <option key={x}>{x}</option>)}</select></label>
           <label className="field"><span>Priority</span><input type="number" min="1" value={form.priority} onChange={change('priority')} /></label>
-          <label className="field full-span"><span>Model identifier</span><input value={form.modelIdentifier} onChange={change('modelIdentifier')} required placeholder="gpt-5.6 / gemini-…" /></label>
+          <label className="field full-span"><span>Model identifier</span><input value={form.modelIdentifier} onChange={change('modelIdentifier')} required placeholder="gemini-… / openrouter model slug" /></label>
           <label className="field full-span"><span>Purpose</span><select value={form.purpose} onChange={change('purpose')}>{AI_PURPOSES.map((x) => <option key={x}>{x}</option>)}</select></label>
           {formError ? <div className="inline-error full-span">{formError}</div> : null}
         </form>

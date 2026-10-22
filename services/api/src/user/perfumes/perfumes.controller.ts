@@ -1,6 +1,7 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { PerfumesService } from './perfumes.service.js';
 
 /**
@@ -30,6 +31,11 @@ export class PerfumesController {
    *
    * GET /user/perfumes/:id
    */
+  /** Only enabled Google / OpenRouter translate genuine stored admin text. */
+  @RateLimit(12, 60_000)
+  @Get(':id/description/ar')
+  getDescriptionAr(@Param('id') id: string) { return this.service.getArabicDescription(id); }
+
   @Get(':id')
   getById(@Param('id') id: string) { return this.service.getById(id); }
 }

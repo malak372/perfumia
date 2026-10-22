@@ -30,16 +30,12 @@ export class CreateAdminAiModelDto {
     name!: string;
 
     @IsIn([
-        'OPENAI',
         'GOOGLE',
-        'ANTHROPIC',
-        'OTHER',
+        'OPENROUTER',
     ])
     provider!:
-        | 'OPENAI'
         | 'GOOGLE'
-        | 'ANTHROPIC'
-        | 'OTHER';
+        | 'OPENROUTER';
 
     @IsString()
     @IsNotEmpty()
