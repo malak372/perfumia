@@ -932,7 +932,11 @@ export class AdminQrCodesService {
   }
 
   /**
-   * Draws a small line-art lotus without needing an external image/font file.
+   * Draws the official five-petal PERFUMIA logo from the storefront's
+   * src/shared/BrandMark.tsx SVG paths (viewBox="0 0 80 68").
+   *
+   * Keep the vector paths identical to BrandMark so the printed QR labels
+   * always show the approved mark instead of a different approximation.
    */
   private drawLotus(
     document: PDFKit.PDFDocument,
@@ -941,122 +945,31 @@ export class AdminQrCodesService {
     size: number,
     color: string,
   ) {
-    const x =
-      centerX;
-    const y =
-      centerY;
-    const half =
-      size / 2;
+    // The approved mark spans x=7..73 and y=6..60 within the SVG viewBox.
+    // Size is the approximate visible width; keep the visible paths centered.
+    const scale = size / 66;
 
     document
       .save()
-      .strokeColor(
-        color,
+      .translate(
+        centerX - 40 * scale,
+        centerY - 33 * scale,
       )
-      .lineWidth(
-        Math.max(
-          0.8,
-          size * 0.035,
-        ),
-      );
+      .scale(scale)
+      .strokeColor(color)
+      .lineWidth(2.2)
+      .lineCap('round')
+      .lineJoin('round');
 
+    // Exact paths from apps/web/src/shared/BrandMark.tsx.
     document
-      .moveTo(
-        x,
-        y + half * 0.55,
-      )
-      .bezierCurveTo(
-        x - half * 0.65,
-        y + half * 0.25,
-        x - half * 0.65,
-        y - half * 0.55,
-        x,
-        y - half,
-      )
-      .bezierCurveTo(
-        x + half * 0.65,
-        y - half * 0.55,
-        x + half * 0.65,
-        y + half * 0.25,
-        x,
-        y + half * 0.55,
-      )
+      .path('M40 59C26 43 30 22 40 6c10 16 14 37 0 53Z')
       .stroke();
-
     document
-      .moveTo(
-        x,
-        y + half * 0.55,
-      )
-      .bezierCurveTo(
-        x - half * 0.92,
-        y + half * 0.48,
-        x - half * 1.10,
-        y - half * 0.28,
-        x - half * 0.98,
-        y - half * 0.34,
-      )
-      .bezierCurveTo(
-        x - half * 0.42,
-        y - half * 0.30,
-        x - half * 0.18,
-        y + half * 0.18,
-        x,
-        y + half * 0.55,
-      )
+      .path('M40 59C24 51 19 35 23 18c12 6 20 23 17 41ZM40 59C56 51 61 35 57 18 45 24 37 41 40 59Z')
       .stroke();
-
     document
-      .moveTo(
-        x,
-        y + half * 0.55,
-      )
-      .bezierCurveTo(
-        x + half * 0.92,
-        y + half * 0.48,
-        x + half * 1.10,
-        y - half * 0.28,
-        x + half * 0.98,
-        y - half * 0.34,
-      )
-      .bezierCurveTo(
-        x + half * 0.42,
-        y - half * 0.30,
-        x + half * 0.18,
-        y + half * 0.18,
-        x,
-        y + half * 0.55,
-      )
-      .stroke();
-
-    document
-      .moveTo(
-        x,
-        y + half * 0.55,
-      )
-      .bezierCurveTo(
-        x - half * 0.35,
-        y + half * 0.20,
-        x - half * 0.25,
-        y - half * 0.25,
-        x - half * 0.18,
-        y - half * 0.55,
-      )
-      .stroke();
-
-    document
-      .moveTo(
-        x,
-        y + half * 0.55,
-      )
-      .bezierCurveTo(
-        x + half * 0.35,
-        y + half * 0.20,
-        x + half * 0.25,
-        y - half * 0.25,
-        x + half * 0.18,
-        y - half * 0.55,
-      )
+      .path('M40 60C20 60 9 48 7 32c17 1 30 11 33 28ZM40 60c20 0 31-12 33-28C56 33 43 43 40 60Z')
       .stroke();
 
     document.restore();
