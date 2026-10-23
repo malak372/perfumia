@@ -21,9 +21,40 @@ export function UsersPage() {
   const [busyId, setBusyId] = useState('');
   const [editing, setEditing] = useState(null);
   const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editRole, setEditRole] = useState('USER');
   const [editError, setEditError] = useState('');
-  const openEdit = (row) => {setEditing(row);setEditName(row.name || '');setEditError('');};
-  async function saveEdit(e) {e.preventDefault();setBusyId(editing.id);setEditError('');try {await adminApi.users.update(editing.id,{name:editName});setEditing(null);await reload();}catch(err){setEditError(err?.message || 'Could not save changes');}finally{setBusyId('');}}
+  const openEdit = (row) => {
+    setEditing(row);
+    setEditName(row.name || '');
+    setEditEmail(row.email || '');
+    setEditPhone(row.phone || '');
+    setEditRole(row.role || 'USER');
+    setEditError('');
+  };
+  async function saveEdit(e) {
+    e.preventDefault();
+    if (!editing) return;
+    const name = editName.trim();
+    const email = editEmail.trim();
+    if (!name || !email) { setEditError('Name and email are required.'); return; }
+    const changes = {};
+    if (name !== (editing.name || '')) changes.name = name;
+    if (email !== (editing.email || '')) changes.email = email;
+    if (editPhone.trim() !== (editing.phone || '')) changes.phone = editPhone.trim() || null;
+    if (editRole !== editing.role) changes.role = editRole;
+    if (!Object.keys(changes).length) { setEditing(null); return; }
+    setBusyId(editing.id);
+    setEditError('');
+    try {
+      await adminApi.users.update(editing.id, changes);
+      setEditing(null);
+      await reload();
+    } catch (err) {
+      setEditError(err?.response?.data?.message?.join?.(', ') || err?.response?.data?.message || err?.message || 'Could not save changes. Check that the API supports editing these fields.');
+    } finally { setBusyId(''); }
+  }
 
   async function run(id, action) {
     setBusyId(id);
@@ -68,7 +99,15 @@ export function UsersPage() {
         {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={reload} /> : <Table columns={columns} rows={rows} />}
       </Card>
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit user" footer={<><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit" form="edit-user-form" disabled={!!busyId}>Save changes</Button></>}>
-        <form id="edit-user-form" className="form-grid" onSubmit={saveEdit}><label className="field full-span"><span>Name</span><input value={editName} onChange={e => setEditName(e.target.value)} required /></label>{editError && <div className="inline-error full-span">{editError}</div>}</form>
+        <form id="edit-user-form" className="form-grid" onSubmit={saveEdit}>
+          <label className="field full-span"><span>Full name</span><input value={editName} onChange={e => setEditName(e.target.value)} required maxLength={120} /></label>
+          <label className="field full-span"><span>Email</span><input type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} required /></label>
+          <label className="field full-span"><span>Phone number</span><input type="tel" value={editPhone} onChange={e => setEditPhone(e.target.value)} placeholder="Optional" /></label>
+          <label className="field full-span"><span>Role</span><select value={editRole} onChange={e => setEditRole(e.target.value)} disabled={editing?.role === 'ADMIN'}><option value="USER">User</option><option value="ADMIN">Admin</option></select></label>
+          {editing?.role === 'ADMIN' && <p className="full-span" style={{ margin: 0, fontSize: 12, opacity: 0.75 }}>Existing administrator roles are protected from changes here.</p>}
+          <p className="full-span" style={{ margin: 0, fontSize: 12, opacity: 0.75 }}>Account restoration and unlocking remain available in the Actions column. Passwords should be reset through a secure account recovery flow.</p>
+          {editError && <div className="inline-error full-span" role="alert">{String(editError)}</div>}
+        </form>
       </Modal>
     </div>
   );
