@@ -1,3 +1,4 @@
+import { Temporal } from 'temporal-polyfill';
 /**
  * @file admin-contact-messages.service.ts
  * @description
@@ -14,12 +15,15 @@ import {
     BadRequestException,
     ConflictException,
     Injectable,
+    Logger,
     NotFoundException,
+    ServiceUnavailableException,
 } from '@nestjs/common';
 
 import {
     PrismaService,
 } from '../../prisma/prisma.service.js';
+import { EmailService } from '../../email/email.service.js';
 
 import {
     AdminContactMessagesQueryDto,
@@ -35,8 +39,13 @@ import {
 
 @Injectable()
 export class AdminContactMessagesService {
+    private readonly logger = new Logger(AdminContactMessagesService.name);
+    // Stops two simultaneous sends in the same NestJS process.
+    private readonly sendingReplies = new Set<string>();
+
     constructor(
         private readonly prisma: PrismaService,
+        private readonly email: EmailService,
     ) { }
 
     /**
@@ -262,6 +271,9 @@ export class AdminContactMessagesService {
         id: string,
         dto: UpdateContactMessageStatusDto,
     ) {
+        if (this.sendingReplies.has(id)) {
+            throw new ConflictException('A contact reply is currently being sent. Please try again.');
+        }
         const message =
             await this.ensureExists(
                 id,
@@ -321,64 +333,79 @@ export class AdminContactMessagesService {
     }
 
     /**
-     * Stores an administrator reply and
-     * marks the message as REPLIED.
+     * Saves the reply and submits it to the sender's email address.
+     * Restores the previous status if the email provider rejects the message.
      */
-    async reply(
-        id: string,
-        dto: ReplyContactMessageDto,
-    ) {
-        const message =
-            await this.ensureExists(
-                id,
-            );
-
-        if (
-            message.status ===
-            'CLOSED'
-        ) {
-            throw new ConflictException(
-                'A closed contact message cannot be replied to',
-            );
-        }
-
-        const reply =
-            dto.reply.trim();
-
+    async reply(id: string, dto: ReplyContactMessageDto) {
+        const reply = dto.reply?.trim();
         if (!reply) {
-            throw new BadRequestException(
-                'Reply cannot be empty',
-            );
+            throw new BadRequestException('Reply cannot be empty');
         }
+        if (this.sendingReplies.has(id)) {
+            throw new ConflictException('This reply is already being sent. Please try again shortly.');
+        }
+        this.sendingReplies.add(id);
+        try {
+            const message = await this.ensureExists(id);
+            if (message.status === 'CLOSED') {
+                throw new ConflictException('A closed contact message cannot be replied to');
+            }
+            if (!message.email?.trim()) {
+                throw new BadRequestException('This message does not have a recipient email address');
+            }
 
-        const repliedAt =
-            new Date();
+            // The same reply is not automatically resent: protects against a
+            // double-click or a retry after an already completed request.
+            if (message.status === 'REPLIED' && message.adminReply === reply) {
+                return { success: true, message, alreadySaved: true, emailSent: false };
+            }
 
-        const updated =
-            await this.prisma.db.orm.public.ContactMessage
-                .where({
-                    id,
-                })
-                .update({
-                    adminReply:
-                        reply,
-
-                    repliedAt,
-
-                    status:
-                        'REPLIED',
+            // Save first: never send a reply if the database is unable to
+            // persist it (the original UI showed a 500 on this update).
+            // Restore the original state if the email provider rejects it.
+            let updated;
+            try {
+                updated = await this.prisma.db.orm.public.ContactMessage
+                    .where({ id })
+                    .update({ adminReply: reply, repliedAt: Temporal.Now.instant(), status: 'REPLIED' });
+            } catch (error) {
+                // Log only error type/code; database errors can contain personal data.
+                const safeCode = (error as { code?: unknown })?.code;
+                this.logger.error(`Contact reply database update failed: ${error instanceof Error ? error.name : 'unknown'}${typeof safeCode === 'string' ? ` (${safeCode})` : ''}`);
+                throw new ServiceUnavailableException('Unable to save your reply in the database. Check the API logs and try again.');
+            }
+            if (!updated) {
+                throw new NotFoundException('Contact message not found');
+            }
+            try {
+                await this.email.sendContactReply({
+                    to: message.email.trim(),
+                    customerName: message.name,
+                    originalSubject: message.subject,
+                    originalMessage: message.message,
+                    reply,
                 });
-
-        if (!updated) {
-            throw new NotFoundException(
-                'Contact message not found',
-            );
+            } catch (error) {
+                try {
+                    await this.prisma.db.orm.public.ContactMessage
+                        .where({ id })
+                        .update({
+                            adminReply: message.adminReply ?? null,
+                            repliedAt: message.repliedAt ?? null,
+                            status: message.status,
+                        });
+                } catch {
+                    this.logger.error('Failed to restore contact message after email delivery failed; manual review required.');
+                    throw new ServiceUnavailableException(
+                        'Email delivery failed and the reply status could not be restored. Check the contact message before retrying.',
+                    );
+                }
+                throw error;
+            }
+            return { success: true, message: updated, emailSent: true };
+        } finally {
+            this.sendingReplies.delete(id);
         }
-
-        return {
-            success: true,
-            message: updated,
-        };
     }
 
     /**

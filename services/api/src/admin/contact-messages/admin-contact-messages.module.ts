@@ -11,6 +11,8 @@ import {
     Module,
 } from '@nestjs/common';
 
+import { EmailModule } from '../../email/email.module.js';
+
 import {
     AdminContactMessagesController,
 } from './admin-contact-messages.controller.js';
@@ -20,6 +22,8 @@ import {
 } from './admin-contact-messages.service.js';
 
 @Module({
+    imports: [EmailModule],
+
     controllers: [
         AdminContactMessagesController,
     ],

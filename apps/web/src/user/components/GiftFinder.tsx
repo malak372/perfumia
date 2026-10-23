@@ -272,7 +272,10 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
     }
     if (messageType === 'TEXT' && !messageText.trim()) { setError('Please add a personal message.'); return }
     if (messageType === 'VOICE' && !recordedAudio) { setError('Please record or upload a voice message before continuing.'); return }
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setPaymentError('')
+    // Keep the saved order in this invocation so a failed Stripe redirect never
+    // creates a duplicate order when the customer retries payment.
+    let savedOrder = order
     try {
       const created = order || await createGuestOrder({
         preferenceId: result.preferenceId,
@@ -291,6 +294,7 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
         giftMessageType: messageType,
         messageText: messageType === 'TEXT' ? messageText.trim() : undefined,
       }, result.guestToken)
+      savedOrder = created
       setOrder(created)
       if (messageType === 'VOICE' && recordedAudio && !voiceReady) {
         try {
@@ -305,12 +309,20 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
           return
         } finally { setVoiceBusy(false) }
       }
-      setStage('success')
-      // Continue directly to Stripe-hosted card entry; opening Checkout does not charge.
-      // If initiation fails, keep the saved order on screen so it can be retried safely.
+      // Redirect straight to Stripe. Do not show an intermediate order-success
+      // screen or ask the customer to press a second Checkout button.
       await startStripeCheckout(created)
-    } catch (e) { setError(e instanceof Error ? e.message : 'We couldn’t create your order. Please try again.') }
-    finally { setBusy(false) }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'We couldn’t continue to payment. Please try again.'
+      if (savedOrder) {
+        // Stripe can fail after the order is saved. Preserve the receipt and
+        // offer a retry for the SAME order only in this exceptional case.
+        setPaymentError(message)
+        setStage('success')
+      } else {
+        setError(message)
+      }
+    } finally { setBusy(false) }
   }
 
   async function startRecording() {
@@ -338,21 +350,24 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
   function stopRecording() { recorderRef.current?.stop() }
 
   async function startStripeCheckout(savedOrder: CreatedOrder) {
+    const checkout = await createHostedCheckout(savedOrder.id, result?.guestToken)
+    const url = new URL(checkout.url)
+    if (url.protocol !== 'https:' || url.hostname !== 'checkout.stripe.com') {
+      throw new Error('The server did not return a valid Stripe Checkout link.')
+    }
+    // Same-tab navigation is supported after async requests and works on mobile.
+    window.location.assign(url.toString())
+  }
+
+  // This is shown only if the automatic redirect failed. The order is reused.
+  async function payNow() {
+    if (!order || payBusy) return
     setPayBusy(true); setPaymentError('')
     try {
-      const checkout = await createHostedCheckout(savedOrder.id, result?.guestToken)
-      const url = new URL(checkout.url)
-      if (url.protocol !== 'https:' || url.hostname !== 'checkout.stripe.com') {
-        throw new Error('The server did not return a valid Stripe Checkout link.')
-      }
-      window.location.assign(url.toString())
+      await startStripeCheckout(order)
     } catch (e) {
       setPaymentError(e instanceof Error ? e.message : 'Secure Checkout is unavailable. Please retry.')
     } finally { setPayBusy(false) }
-  }
-
-  async function payNow() {
-    if (order) await startStripeCheckout(order)
   }
 
   function chooseVoiceFile(file?: File) {
@@ -525,16 +540,16 @@ export function GiftFinder({ open, onClose, perfumes }: Props) {
             {voiceBusy && <p className="voice-studio-info" role="status">Saving your voice message securely…</p>}
             {voiceError && <p className="voice-studio-error" role="alert">{voiceError}</p>}
           </section>}
-          <button className="finder-next" type="button" disabled={busy || voiceBusy || recording || (messageType === 'VOICE' && !recordedAudio)} onClick={submitOrder}>{busy ? 'Saving your gift…' : order ? 'Continue to Stripe' : 'Create order & continue to Stripe'} <ArrowUpRight/></button>
+          <button className="finder-next" type="button" disabled={busy || voiceBusy || recording || (messageType === 'VOICE' && !recordedAudio)} onClick={submitOrder}>{busy ? 'Opening Stripe Checkout…' : order ? 'Continue to Stripe' : 'Create order & continue to Stripe'} <ArrowUpRight/></button>
           <p className="payment-note">Your order will be saved first. Stripe opens securely afterward; no payment is taken until you confirm it there.</p>
         </>}
 
-        {stage === 'success' && order && <div className="success-state"><div className="success-orb"><Check/></div><span className="finder-step">ORDER SAVED IN PERFUMIA</span><h2>Made with love. <em>For {recipientName}.</em></h2><p>Your order is created and awaiting payment. Please save the tracking details below.</p>
+        {stage === 'success' && order && <div className="success-state"><div className="success-orb"><Check/></div><span className="finder-step">ORDER SAVED IN PERFUMIA</span><h2>Made with love. <em>For {recipientName}.</em></h2><p>Your order is saved, but we couldn't open Stripe Checkout automatically. Your payment is still pending; you can retry without placing a new order.</p>
           <div className="order-ticket"><span>Order number</span><strong>{order.orderNumber}</strong><small>Status · {order.status.replaceAll('_', ' ')}</small></div>
           {order.trackingToken && <div className="track-hint">Tracking token: <code>{order.trackingToken}</code></div>}
           {order.trackingToken && <button type="button" className="button button-ghost order-copy" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/?trackingToken=${encodeURIComponent(order.trackingToken || '')}#track`)}>Copy tracking link</button>}
           {messageType === 'VOICE' && voiceReady && <p className="voice-upload-success">✓ Your voice message was saved with your order.</p>}
-          <div className="voice-upload"><strong>Secure payment with Stripe</strong><p>Continue to Stripe Checkout to enter your card details securely. Payment will remain pending until Stripe confirms it.</p><button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Opening Stripe…' : 'Open secure Stripe Checkout'}</button>{paymentError && <p role="alert">{paymentError}</p>}</div>
+          <div className="voice-upload"><strong>Stripe Checkout is temporarily unavailable</strong>{paymentError && <p role="alert">{paymentError}</p>}<button type="button" className="finder-next" disabled={payBusy || (messageType === 'VOICE' && !voiceReady)} onClick={payNow}>{payBusy ? 'Redirecting to Stripe…' : 'Retry payment'}</button></div>
           <button type="button" className="finder-next" onClick={close}>Return to the collection <ArrowUpRight/></button>
         </div>}
         {error && <div className="finder-error" role="alert">{error}</div>}

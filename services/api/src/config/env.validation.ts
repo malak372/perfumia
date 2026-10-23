@@ -234,6 +234,31 @@ export function validateEnv(
       config['CORS_ORIGINS'] ??
       'http://localhost:5173',
 
+    // Parallel AI model race (max six concurrent requests per operation).
+    AI_RACE_MAX_MODELS: positiveInteger(
+      config['AI_RACE_MAX_MODELS'],
+      4,
+      'AI_RACE_MAX_MODELS',
+    ),
+
+    AI_RECOMMENDATION_RACE_TIMEOUT_MS: positiveInteger(
+      config['AI_RECOMMENDATION_RACE_TIMEOUT_MS'],
+      16_000,
+      'AI_RECOMMENDATION_RACE_TIMEOUT_MS',
+    ),
+
+    AI_TEXT_RACE_TIMEOUT_MS: positiveInteger(
+      config['AI_TEXT_RACE_TIMEOUT_MS'],
+      14_000,
+      'AI_TEXT_RACE_TIMEOUT_MS',
+    ),
+
+    AI_TEXT_REQUEST_TIMEOUT_MS: positiveInteger(
+      config['AI_TEXT_REQUEST_TIMEOUT_MS'],
+      12_000,
+      'AI_TEXT_REQUEST_TIMEOUT_MS',
+    ),
+
     AI_REQUEST_TIMEOUT_MS: positiveInteger(
       config['AI_REQUEST_TIMEOUT_MS'],
       12_000,
