@@ -29,10 +29,10 @@ except ImportError as exc:
     sys.exit("PyQt5 is missing. Run: sudo apt install python3-pyqt5 qtwayland5\n" + str(exc))
 
 from api_client import ApiError, catalog_snapshot, create_order, recommend, upload_voice, create_kiosk_checkout, track_order, suggest_gift_message
-from voice_capture import VoiceRecorder
+from voice_capture import make_voice_recorder
 import i18n
 from checkout_browser import open_on_kiosk, CheckoutBrowserError
-from api_client import get_arabic_description
+from api_client import get_arabic_description, stored_arabic_description
 
 ROOT = Path(__file__).resolve().parent
 INK = QColor("#482b2c")
@@ -452,7 +452,8 @@ class Atelier(QWidget):
         self.checkout_url = ""
         self.checkout_status = ""
         self.voice_upload_state = ""
-        self.recorder = VoiceRecorder()
+        self._voice_record_generation = 0  # Invalidates stale 9-second auto-stop callbacks
+        self.recorder = make_voice_recorder()
         self.order_status = "PENDING_PAYMENT"
         self.hardware_status = "WAITING"
         self.tracking_busy = False
@@ -488,6 +489,7 @@ class Atelier(QWidget):
         return (ar if self.language == "ar" else en).get(occasion, f"إليكِ هدية صغيرة بكل المحبة يا {recipient} 💗" if self.language == "ar" else f"A little gift chosen with love for you, {recipient}. 💗")
 
     def reset_values(self):
+        self._voice_record_generation += 1
         self.values = {"name": "", "age": "", "occasion": "", "taste": "",
                        "personality": "", "style": "", "dislikes": "", "other": "",
                        "email": "", "phone": "", "message": "", "message_type": "TEXT"}
@@ -607,6 +609,14 @@ class Atelier(QWidget):
         def loaded(snapshot):
             self.catalog = snapshot["allPerfumes"]
             self.available_catalog = snapshot["perfumes"]
+            # Cache only the up-to-date Arabic copy persisted in Supabase.
+            # Rebuild on refresh so an admin edit invalidates old descriptions.
+            self.arabic_descriptions = {
+                str(p.get("id")): stored_arabic_description(p)
+                for p in self.catalog
+                if p.get("id") and stored_arabic_description(p)
+            }
+            self.translation_errors.clear()
             self.catalog_meta = snapshot
             self.catalog_state = "ready"
             if self.stage == "catalog":
@@ -810,16 +820,32 @@ class Atelier(QWidget):
         try:
             if action == "voice_start":
                 self.recorder.start()
+                self._voice_record_generation += 1
+                generation = self._voice_record_generation
+                # Only analog-only ISD1820 must auto-stop when its ~9-second
+                # physical storage expires. USB / hybrid digital capture never
+                # auto-stops: the customer presses STOP RECORDING explicitly.
+                max_seconds = getattr(self.recorder, "max_seconds", None)
+                if getattr(self.recorder, "local_only", False) and max_seconds:
+                    QTimer.singleShot(int(max_seconds * 1000),
+                        lambda g=generation: self._auto_stop_voice(g))
             elif action == "voice_stop":
+                self._voice_record_generation += 1
                 self.recorder.stop()
             elif action == "voice_play":
                 self.recorder.play()
             elif action == "voice_delete":
+                self._voice_record_generation += 1
                 self.recorder.discard()
             self.error = ""
         except (RuntimeError, OSError) as exc:
             self.error = str(exc)[:170]
         self.update()
+
+    def _auto_stop_voice(self, generation: int):
+        if (generation == self._voice_record_generation and
+                self.recorder.process is not None):
+            self.voice_action("voice_stop")
 
     def choose(self, field: str, value: str):
         if field in ("families", "notes"):
@@ -1766,12 +1792,28 @@ class Atelier(QWidget):
                       f"{len(self.catalog)} perfumes  ·  {len(self.available_catalog)} in stock", 10, MUTED)
 
     def load_arabic_description(self, perfume_id: str):
-        """Translate only the factual saved description, asynchronously."""
+        """Read persisted Arabic text; never trigger an AI translation from kiosk.
+
+        Prefer descriptionAr bundled in the public catalog. The one-item GET is
+        a backwards-compatible read for already-open catalog sessions only.
+        """
         if self.language != "ar" or not perfume_id or perfume_id in self.translation_pending or perfume_id in self.arabic_descriptions or perfume_id in self.translation_errors:
             return
         item = next((p for p in self.catalog if str(p.get("id")) == perfume_id), None)
         if not item or not str(item.get("description") or "").strip():
             return
+        saved = stored_arabic_description(item)
+        if saved:
+            self.arabic_descriptions[perfume_id] = saved
+            self.update()
+            return
+        # When the catalog explicitly says translation is missing or stale,
+        # don't call AI or pretend a translation exists.
+        if "descriptionAr" in item:
+            self.translation_errors.add(perfume_id)
+            self.update()
+            return
+        # Compatibility with an older API response lacking descriptionAr.
         self.translation_pending.add(perfume_id)
         worker = Worker(get_arabic_description, perfume_id)
         self.api_workers.append(worker)
@@ -1823,7 +1865,7 @@ class Atelier(QWidget):
         detail_title = "ABOUT THIS FRAGRANCE" if self.language == "en" else "وصف العطر"
         if self.language == "ar" and original_desc and self.catalog_detail_id not in self.arabic_descriptions:
             detail_title = ("جارٍ ترجمة وصف العطر…" if self.catalog_detail_id in self.translation_pending
-                            else "الوصف الأصلي بالإنجليزية · تعذّرت الترجمة")
+                            else "الترجمة العربية غير متوفرة بعد — اعرضي الوصف الأصلي")
         self.fit_text(p, QRectF(686, top+121, 258, 22), detail_title, 12, GOLD, bold=True)
         desc_height = QFontMetrics(font(13, AR_UI if self.language == "ar" else SANS)).boundingRect(
             0, 0, 260, 5000, int(Qt.TextWordWrap), desc).height()
@@ -2042,14 +2084,22 @@ class Atelier(QWidget):
             self.button(p, QRectF(416, 437, 177, 44), record_label,
                         "voice_stop" if self.recorder.process else "voice_start", small=True)
             self.button(p, QRectF(601, 437, 167, 44), "PLAY VOICE", "voice_play", outline=True, small=True,
-                        enabled=bool(self.recorder.file and not self.recorder.process))
+                        enabled=bool((self.recorder.file or getattr(self.recorder, "has_recording", False))
+                                     and not self.recorder.process))
             self.button(p, QRectF(776, 437, 186, 44), "DELETE VOICE", "voice_delete", outline=True, small=True,
-                        enabled=bool(self.recorder.file))
-            guidance = ("الميكروفون للتسجيل والسماعة للاستماع" if self.language == "ar" else
-                        "Record with a microphone · listen through speakers")
+                        enabled=bool(self.recorder.file or getattr(self.recorder, "has_recording", False)))
+            if getattr(self.recorder, "local_only", False):
+                guidance = ("تجربة صوت محلية فقط، حتى ٩ ثوانٍ. لا تُرسل التسجيل للهدية؛ لإرساله تحتاجين ميكروفون USB"
+                            if self.language == "ar" else
+                            "LOCAL DEMO · max 9 seconds · audio stays on the chip; USB mic required for upload")
+            elif getattr(self.recorder, "chip", None) is not None:
+                guidance = ("USB يسجّل حتى تضغطي إيقاف؛ ISD يعيد أول ٩ ثوانٍ فقط" if self.language == "ar" else
+                            "USB records until STOP · ISD replays only the first 9 seconds")
+            else:
+                guidance = ("سجّلي حتى تضغطي إيقاف، وبعدها يمكن رفع الصوت مع الطلب" if self.language == "ar" else
+                            "Record until you press STOP · audio uploads with your order")
             if self.error:
-                guidance = ("تعذّر تحميل الاقتراح أو التسجيل. يمكنك الاحتفاظ بالرسالة وتعديلها." if self.language == "ar" else
-                            "Suggestion or recording unavailable. You can keep or edit this greeting.")
+                guidance = self.error if len(self.error) < 95 else self.error[:92] + "…"
             self.fit_text(p, QRectF(417, 489, 540, 18), guidance, 10, MUTED,
                           align=(Qt.AlignRight | Qt.AlignVCenter) if self.language == "ar" else (Qt.AlignLeft | Qt.AlignVCenter))
             self.step_button(p, "CREATE ORDER", enabled=(self.recorder.process is None))

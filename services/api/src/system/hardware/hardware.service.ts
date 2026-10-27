@@ -98,6 +98,16 @@ export class HardwareService {
    * paid order cannot start physical preparation with missing personalization.
    */
   async claimNextJob() {
+    // A single Arduino Mega runs one job at a time. A previous job must not
+    // be bypassed by claiming another paid order after an agent restart.
+    const active = await this.getActiveJob();
+    if (active) {
+      return {
+        job: null,
+        reason: 'HARDWARE_BUSY',
+      };
+    }
+
     const candidates =
       await this.prisma.db.orm.public.HardwareJob
         .where({
@@ -137,6 +147,16 @@ export class HardwareService {
             });
 
           if (!order) {
+            return null;
+          }
+
+          // QUEUED normally comes from the signed Stripe webhook. Enforce the
+          // payment invariant again at the hardware boundary for defense in depth.
+          const paidPayment = await tx.orm.public.Payment.first({
+            orderId: order.id,
+            status: 'PAID',
+          });
+          if (!paidPayment) {
             return null;
           }
 
@@ -207,7 +227,7 @@ export class HardwareService {
             status:
               'PICKING',
             message:
-              'Hardware job claimed. Gantry retrieval started.',
+              'Hardware job claimed by controller; awaiting hardware stage confirmation.',
           });
 
           const notification =
@@ -262,6 +282,32 @@ export class HardwareService {
       job:
         null,
     };
+  }
+
+  /**
+   * Returns the one unfinished job already owned by the physical machine.
+   * This read-only endpoint allows Raspberry Pi restarts without re-claiming
+   * another customer's order. Hardware state is never advanced on recovery.
+   */
+  async getActiveJob() {
+    const inProgress: HardwareStatus[] = [
+      'PICKING', 'PLACING', 'CLOSING', 'CONVEYING', 'QR_SCANNING', 'WAXING',
+    ];
+    for (const status of inProgress) {
+      const job = await this.prisma.db.orm.public.HardwareJob.first({ status });
+      if (!job) {
+        continue;
+      }
+      const order = await this.prisma.db.orm.public.Order.first({
+        id: job.orderId,
+        status: 'PROCESSING',
+      });
+      if (!order) {
+        continue;
+      }
+      return this.getJobPayload(job.id);
+    }
+    return null;
   }
 
   /**

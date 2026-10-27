@@ -1,0 +1,19 @@
+[Unit]
+Description=PERFUMIA verified-payment Arduino Mega LED / hardware bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=perfumia
+SupplementaryGroups=dialout
+WorkingDirectory=/home/perfumia/perfumia/device/raspberry-pi/src
+EnvironmentFile=/etc/perfumia/hardware-agent.env
+ExecStart=/usr/bin/python3 /home/perfumia/perfumia/device/raspberry-pi/src/main.py --mode live
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

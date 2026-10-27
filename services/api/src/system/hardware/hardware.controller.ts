@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -63,19 +64,33 @@ export class HardwareController {
     return this.service.claimNextJob();
   }
 
+  /** Read-only recovery endpoint for an in-progress Mega job. */
+  @Get('jobs/active')
+  async active() {
+    return { job: await this.service.getActiveJob() };
+  }
+
   /**
    * Returns the execution payload for a specific hardware job.
    *
    * GET /system/hardware/jobs/:id
    */
   @Get('jobs/:id')
-  get(
+  async get(
     @Param('id')
     id: string,
   ) {
-    return this.service.getJobPayload(
-      id,
-    );
+    // Defensive fallback: some deployed route configurations can resolve
+    // /jobs/active through /jobs/:id. Never send "active" to a UUID column.
+    if (id === 'active') {
+      return { job: await this.service.getActiveJob() };
+    }
+
+    if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id)) {
+      throw new BadRequestException('Hardware job ID must be a valid UUID');
+    }
+
+    return this.service.getJobPayload(id);
   }
 
   /**

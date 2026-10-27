@@ -8,6 +8,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import urllib.error
 import urllib.parse
 from pathlib import Path
@@ -103,6 +106,20 @@ def _positive_stock(value: Any) -> bool:
 def list_perfumes() -> list[dict]:
     """Public catalog in the same shape as the website's listPerfumes()."""
     return catalog_snapshot()["perfumes"]
+
+
+def stored_arabic_description(perfume: dict) -> str | None:
+    """Use *only* a fresh Arabic translation returned by the public catalog API.
+
+    The backend keeps descriptionAr and translationStale in the database response.
+    An untranslated/stale item must never be presented as a verified Arabic copy.
+    """
+    if not isinstance(perfume, dict) or perfume.get("translationStale") is True:
+        return None
+    value = perfume.get("descriptionAr")
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 
 
 def recommend(*, name: str, age: str, occasion: str, budget: int,
@@ -233,28 +250,74 @@ def track_order(tracking_path: str) -> dict:
     return result
 
 
+VOICE_MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # Existing backend limit; not a recording timer.
+
+
+def _compress_large_voice(wav: Path, destination: Path) -> Path:
+    """Compress an oversized WAV after STOP; ISD1820 audio is never converted.
+
+    Ogg/Opus is already supported by the backend. Conversion happens locally
+    and the WAV stays available for replay / retry; no secrets or audio leave
+    the Pi until the normal authenticated upload request.
+    """
+    if wav.suffix.lower() != '.wav':
+        raise ApiError('Audio exceeds the 10 MB upload limit; record a shorter message.')
+    if not shutil.which('ffmpeg'):
+        raise ApiError('Long voice recordings need ffmpeg on Raspberry Pi: sudo apt install ffmpeg')
+    # A lower bitrate can keep longer speech inside the same server file limit.
+    # The limit cannot be completely removed without changing backend storage.
+    for bitrate in ('24k', '16k', '12k'):
+        cmd = ['ffmpeg', '-nostdin', '-y', '-hide_banner', '-loglevel', 'error',
+               '-i', str(wav), '-vn', '-ac', '1', '-ar', '16000',
+               '-c:a', 'libopus', '-application', 'voip', '-b:a', bitrate,
+               '-f', 'ogg', str(destination)]
+        try:
+            result = subprocess.run(cmd, capture_output=True, timeout=300, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ApiError('Could not compress the long recording on Raspberry Pi') from error
+        if result.returncode != 0:
+            raise ApiError('Voice compression failed; check ffmpeg Opus support on Raspberry Pi')
+        if destination.is_file() and 0 < destination.stat().st_size <= VOICE_MAX_UPLOAD_BYTES:
+            return destination
+    raise ApiError('Recording is too large even when compressed (10 MB server limit).')
+
+
 def upload_voice(order_id: str, guest_token: str, wav_file: str) -> dict:
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", order_id):
         raise ApiError("Invalid order ID")
-    blob = Path(wav_file).read_bytes()
-    if not blob or len(blob) > 10 * 1024 * 1024:
-        raise ApiError("Voice recording must be 10MB or smaller")
-    boundary = "----PerfumiaKioskVoiceUpload7b"
-    data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"message.wav\"\r\n"
-            "Content-Type: audio/wav\r\n\r\n").encode() + blob + f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(
-        api_origin() + f"/user/orders/{order_id}/personalization/voice",
-        data=data, method="POST",
-        headers={"Accept":"application/json", "Content-Type": f"multipart/form-data; boundary={boundary}",
-                 "x-guest-token": guest_token, "User-Agent": "PERFUMIA-RaspberryPi/2.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as response:
-            answer = response.read(32768)
-            return json.loads(answer.decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise ApiError(f"Voice upload rejected by server (HTTP {e.code})") from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ApiError("Could not upload voice. Check microphone/network and retry.") from e
+    audio_path = Path(wav_file)
+    if not audio_path.is_file() or not audio_path.stat().st_size:
+        raise ApiError('Record a voice message first')
+    # Use an ephemeral file for compression: original WAV remains playable.
+    with tempfile.TemporaryDirectory(prefix='perfumia-upload-') as temp_dir:
+        selected = audio_path
+        if audio_path.stat().st_size > VOICE_MAX_UPLOAD_BYTES:
+            selected = _compress_large_voice(audio_path, Path(temp_dir) / 'message.ogg')
+        if selected.suffix.lower() == '.wav':
+            mime, upload_name = 'audio/wav', 'message.wav'
+        elif selected.suffix.lower() == '.ogg':
+            mime, upload_name = 'audio/ogg', 'message.ogg'
+        else:
+            raise ApiError('Unsupported recording file type')
+        blob = selected.read_bytes()
+        if not blob or len(blob) > VOICE_MAX_UPLOAD_BYTES:
+            raise ApiError('Voice upload must be 10 MB or smaller')
+        boundary = '----PerfumiaKioskVoiceUpload7b'
+        data = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{upload_name}"\r\n'
+                f'Content-Type: {mime}\r\n\r\n').encode() + blob + f'\r\n--{boundary}--\r\n'.encode()
+        req = urllib.request.Request(
+            api_origin() + f'/user/orders/{order_id}/personalization/voice',
+            data=data, method='POST',
+            headers={'Accept': 'application/json', 'Content-Type': f'multipart/form-data; boundary={boundary}',
+                     'x-guest-token': guest_token, 'User-Agent': 'PERFUMIA-RaspberryPi/2.0'})
+        try:
+            with urllib.request.urlopen(req, timeout=40) as response:
+                answer = response.read(32768)
+                return json.loads(answer.decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            raise ApiError(f'Voice upload rejected by server (HTTP {e.code})') from e
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise ApiError('Could not upload voice. Check microphone/network and retry.') from e
 
 
 def get_arabic_description(perfume_id: str) -> dict:
