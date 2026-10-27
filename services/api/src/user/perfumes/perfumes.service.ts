@@ -122,8 +122,10 @@ export class PerfumesService {
       0,
     );
 
+    // Keep the individual perfume endpoint consistent with the catalog:
+    // include the verified persisted Arabic description and staleness flag.
     return {
-      ...this.withImage(perfume),
+      ...await this.translations.findOne(this.withImage(perfume)),
       availableStock,
       inStock: availableStock > 0,
     };
