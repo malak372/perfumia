@@ -1,16 +1,64 @@
-"""Local Pi USB mic WAV capture + optional ISD1820 analog demo controls.
+"""Perfumia Kiosk voice control.
 
-ISD1820 alone does not export digital audio. Hybrid mode uses a USB mic to
-record the same spoken message as a real WAV for the existing backend upload.
+Default: digital ALSA capture from the Raspberry Pi (INMP441 I2S once the
+kernel has registered an audio capture device). Recording ends ONLY when the
+user taps STOP; the WAV is uploaded to the associated order before checkout.
+ISD1820 remains available as a separate local-only demonstration mode.
 """
 from __future__ import annotations
 import os
 import shutil
+import signal
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 
+def _find_alsa_device(*, capture: bool) -> str:
+    """Use an ALSA hardware card, not HDMI/desktop's default input/output.
+
+    A specific device from arecord -l or aplay -l can be set with
+    PERFUMIA_ALSA_CAPTURE_DEVICE or PERFUMIA_ALSA_PLAYBACK_DEVICE.
+    Never silently claim that an absent I2S kernel driver is a microphone.
+    """
+    variable = 'PERFUMIA_ALSA_CAPTURE_DEVICE' if capture else 'PERFUMIA_ALSA_PLAYBACK_DEVICE'
+    configured = os.getenv(variable, '').strip()
+    if configured:
+        return configured
+    utility = 'arecord' if capture else 'aplay'
+    if not shutil.which(utility):
+        raise RuntimeError('Install ALSA tools: sudo apt install alsa-utils')
+    result = subprocess.run([utility, '-l'], capture_output=True, text=True,
+                            timeout=5, check=False)
+    devices = []
+    for line in result.stdout.splitlines():
+        match = re.search(r'card\s+(\d+):.*?device\s+(\d+):', line, re.I)
+        if match:
+            devices.append((int(match[1]), int(match[2]), line.lower()))
+    if capture:
+        if not devices:
+            raise RuntimeError('No ALSA microphone found. Connect/configure the INMP441 I2S driver, then check: arecord -l')
+        # Never silently record from an unrelated sound card. A user can
+        # explicitly set PERFUMIA_ALSA_CAPTURE_DEVICE for a custom card.
+        candidates = [d for d in devices if any(term in d[2] for term in
+                      ('inmp441', 'i2s', 'voice', 'mic', 'sndrpi', 'simple'))]
+        if not candidates:
+            raise RuntimeError('INMP441 microphone not identified in arecord -l; set PERFUMIA_ALSA_CAPTURE_DEVICE explicitly')
+        devices = sorted(candidates, key=lambda item: (not ('inmp441' in item[2] or 'i2s' in item[2]), item[0]))
+    else:
+        candidates = [d for d in devices if any(term in d[2] for term in
+                      ('max98357', 'i2s', 'simple', 'sndrpi', 'googlevoice'))]
+        if not candidates:
+            raise RuntimeError('No I2S speaker found. Configure MAX98357A, check aplay -l, or set PERFUMIA_ALSA_PLAYBACK_DEVICE')
+        devices = candidates
+    card, device, _ = devices[0]
+    return f'plughw:{card},{device}'
+
+
 class VoiceRecorder:
+    """Digital sound input on Raspberry Pi; no duration timer by default."""
+    local_only = False
+
     def __init__(self, max_seconds=None):
         self.process = None
         self.file = None
@@ -19,79 +67,95 @@ class VoiceRecorder:
 
     def start(self):
         if self.process is not None:
-            raise RuntimeError("Recording is already running")
-        if not shutil.which("arecord"):
-            raise RuntimeError("Install alsa-utils and connect a USB microphone")
-        with tempfile.NamedTemporaryFile(prefix="perfumia-voice-", suffix=".wav", delete=False) as f:
+            raise RuntimeError('Recording is already running')
+        if not shutil.which('arecord'):
+            raise RuntimeError('Install alsa-utils: sudo apt install alsa-utils')
+        capture_device = _find_alsa_device(capture=True)
+        with tempfile.NamedTemporaryFile(prefix='perfumia-voice-', suffix='.wav', delete=False) as f:
             filename = f.name
-        self.file = filename
-        command = ["arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "wav"]
-        # Optional explicit capture device if the Pi has multiple ALSA devices.
-        capture_device = os.getenv("PERFUMIA_ALSA_CAPTURE_DEVICE", "").strip()
-        if capture_device:
-            command.extend(["-D", capture_device])
+        command = ['arecord', '-q', '-D', capture_device,
+                   '-f', 'S16_LE', '-r', '16000', '-c', '1', '-t', 'wav']
+        # The kiosk never passes a limit. Explicit override is for legacy tests.
         if self.max_seconds:
-            command.extend(["-d", str(self.max_seconds)])
+            command += ['-d', str(self.max_seconds)]
         command.append(filename)
-        self.process = subprocess.Popen(command,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.file = filename
         try:
-            self.process.wait(timeout=.4)
-        except subprocess.TimeoutExpired:
-            return filename
-        error = self.process.stderr.read().decode(errors="replace")[-250:]
-        self.process = None
-        self.discard()
-        raise RuntimeError("Microphone unavailable: " + error)
+            self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.PIPE)
+            try:
+                self.process.wait(timeout=0.45)
+            except subprocess.TimeoutExpired:
+                return filename
+            _, err = self.process.communicate()
+            message = err.decode(errors='replace')[-300:]
+            self.process = None
+            self.discard()
+            raise RuntimeError('Microphone could not start: ' + message)
+        except OSError as error:
+            self.process = None
+            self.discard()
+            raise RuntimeError('Cannot start ALSA microphone: ' + str(error)) from error
 
     def stop(self):
+        # STOP means stop the ALSA capture process, not remove 3.3V electrical
+        # power from the INMP441 microphone. No recording occurs after STOP.
         if self.process is None:
             return self.file
-        if self.process.poll() is None:
-            self.process.terminate()
+        recorder = self.process
+        if recorder.poll() is None:
+            recorder.send_signal(signal.SIGINT)  # arecord finalizes WAV header
         try:
-            self.process.communicate(timeout=3)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.communicate()
-        self.process = None
-        if not self.file or Path(self.file).stat().st_size <= 44:
+            recorder.communicate(timeout=4)
+        except subprocess.TimeoutExpired as error:
+            recorder.kill()
+            recorder.communicate()
+            self.process = None
             self.discard()
-            raise RuntimeError("No audio recorded")
-        # Capture is controlled by the on-screen STOP button, never a timer.
-        # If a long WAV exceeds the backend's 10-MB *upload* limit, the API
-        # client transcodes it to compressed Ogg/Opus after recording stops.
+            raise RuntimeError('Microphone did not stop normally; please record again') from error
+        self.process = None
+        if not self.file or not Path(self.file).is_file() or Path(self.file).stat().st_size <= 44:
+            self.discard()
+            raise RuntimeError('No audio recorded. Check arecord -l and microphone wiring.')
         return self.file
 
     def play(self):
         if self.process is not None:
-            raise RuntimeError("Stop recording before playback")
+            raise RuntimeError('Stop recording before playback')
         if not self.file or not Path(self.file).is_file():
-            raise RuntimeError("Record a message first")
-        if not shutil.which("aplay"):
-            raise RuntimeError("Install alsa-utils and connect a speaker")
+            raise RuntimeError('Record a voice message first')
+        playback_device = _find_alsa_device(capture=False)
         if self.playback is not None and self.playback.poll() is None:
             self.playback.terminate()
-        self.playback = subprocess.Popen(["aplay", "-q", self.file], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.playback = subprocess.Popen(['aplay', '-q', '-D', playback_device, self.file],
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            raise RuntimeError('Cannot play through MAX98357A: ' + str(error)) from error
 
     def discard(self):
         if self.process is not None:
+            if self.process.poll() is None:
+                self.process.send_signal(signal.SIGINT)
             try:
-                self.stop()
-            except (RuntimeError, OSError):
-                # A failed / empty capture must still be cleaned up.
-                self.process = None
+                self.process.communicate(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.communicate()
+            self.process = None
         if self.playback is not None and self.playback.poll() is None:
             self.playback.terminate()
         self.playback = None
         if self.file:
-            try: os.remove(self.file)
-            except FileNotFoundError: pass
+            try:
+                os.remove(self.file)
+            except FileNotFoundError:
+                pass
         self.file = None
 
 # ISD1820 mode for a local, on-chip recording demo. The ISD1820 does not
 # expose digitized audio, so these recordings CANNOT be uploaded to Railway.
-# To save/send an audio note with an order, use hybrid (default) or USB mode.
+# To save/send an audio note with an order, a separate capture device is required.
 import socket
 
 
@@ -115,7 +179,10 @@ class ISD1820Recorder:
             try:
                 conn.connect(local_audio_socket())
             except (OSError, ConnectionRefusedError) as error:
-                raise RuntimeError('Arduino audio agent is not running; start main.py --mode audio') from error
+                raise RuntimeError(
+                    'Arduino audio service unavailable. Check: '
+                    'sudo systemctl status perfumia-hardware-agent.service'
+                ) from error
             conn.sendall((action + '\n').encode('ascii'))
             line = b''
             while not line.endswith(b'\n') and len(line) <= 180:
@@ -259,11 +326,11 @@ class HybridVoiceRecorder:
 
 
 def make_voice_recorder():
-    mode = os.getenv('PERFUMIA_VOICE_MODE', 'hybrid').lower().strip()
+    mode = os.getenv('PERFUMIA_VOICE_MODE', 'pi_i2s').lower().strip()
     if mode == 'isd1820':
         return ISD1820Recorder()
-    if mode == 'usb':
+    if mode in ('pi_i2s', 'usb'):
         return VoiceRecorder()
     if mode == 'hybrid':
         return HybridVoiceRecorder()
-    raise RuntimeError('PERFUMIA_VOICE_MODE must be usb, isd1820, or hybrid')
+    raise RuntimeError('PERFUMIA_VOICE_MODE must be pi_i2s, usb, isd1820, or hybrid')

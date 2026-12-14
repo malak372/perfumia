@@ -6,9 +6,10 @@ DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # available to a native Python app. This kiosk uses the same Railway API.
 export PERFUMIA_API_URL="${PERFUMIA_API_URL:-${VITE_API_URL:-https://perfumia-production.up.railway.app}}"
 
-# Use both the ISD1820 module and Raspberry Pi USB microphone by default.
-# Override explicitly (e.g. PERFUMIA_VOICE_MODE=usb bash run.sh) if needed.
-export PERFUMIA_VOICE_MODE="${PERFUMIA_VOICE_MODE:-hybrid}"
+# Digital voice recording on Raspberry Pi (INMP441 via a configured ALSA I2S
+# capture card). STOP controls duration; the order upload happens before Stripe.
+# Legacy demo mode can be selected explicitly: PERFUMIA_VOICE_MODE=isd1820.
+export PERFUMIA_VOICE_MODE="${PERFUMIA_VOICE_MODE:-pi_i2s}"
 
 # Helpful defaults when the app is launched from SSH while the Raspberry Pi desktop is already running.
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" && -S "/run/user/$(id -u)/wayland-0" ]]; then

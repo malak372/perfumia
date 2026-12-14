@@ -4,9 +4,9 @@ from unittest.mock import patch
 import voice_capture
 
 class RecorderTests(unittest.TestCase):
-    def test_default_is_uploadable_hybrid_mode(self):
+    def test_default_is_uploadable_pi_i2s_mode(self):
         with patch.dict('os.environ', {}, clear=True):
-            self.assertIsInstance(voice_capture.make_voice_recorder(), voice_capture.HybridVoiceRecorder)
+            self.assertIsInstance(voice_capture.make_voice_recorder(), voice_capture.VoiceRecorder)
 
     def test_usb_mode_remains_available(self):
         with patch.dict('os.environ', {'PERFUMIA_VOICE_MODE': 'usb'}):

@@ -1,8 +1,8 @@
-"""PERFUMIA's single-machine hardware worker.
+"""PERFUMIA single-machine paid hardware worker.
 
-Only signed, paid, ready hardware jobs from the backend are transmitted to
-Arduino Mega. The LED demo ACK does NOT complete a job or consume inventory.
-Future Mega firmware can emit STAGE / QR events after real sensor checks.
+Only backend-verified paid jobs are sent to the Mega. The Mega lights the
+internal LED and can home/move X; AXIS messages are diagnostic only, never
+mark a hardware job DONE. Raspberry Pi owns I2S microphone/audio, not Mega.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ except ImportError:  # Unit tests can run without the device dependency.
 LOG = logging.getLogger("perfumia.hardware")
 DEFAULT_API = "https://perfumia-production.up.railway.app"
 STAGES = frozenset({"PLACING", "CLOSING", "CONVEYING", "QR_SCANNING", "DONE"})
+X_FAULT_PATTERN = re.compile(r"X_[A-Z0-9_]{1,60}\Z")
 MAX_QR_LENGTH = 1000
 
 
@@ -266,6 +267,32 @@ class AudioRequestHandler(socketserver.StreamRequestHandler):
             self.wfile.write(("ERROR|" + str(exc)[:100] + "\n").encode("utf-8"))
 
 
+def handle_axis_event(line: str, current_job: str, backend: Backend, mega: MegaSerial) -> bool:
+    """Process X diagnostic/fault messages without fabricating PICK/DONE stages.
+
+    Returns True only for a confirmed fault. Faults are sent to backend then
+    acknowledged to Mega, which is left latched BUSY until manual inspection.
+    """
+    if line.startswith("AXIS|"):
+        parts = line.split("|")
+        if len(parts) != 4 or checked_job_id(parts[1]) != current_job:
+            raise HardwareBridgeError("Invalid X axis event")
+        if parts[2] != "X_AT_TARGET" or parts[3] not in ("1", "2", "3", "4"):
+            raise HardwareBridgeError("Unexpected X axis diagnostic")
+        LOG.info("X axis reached column %s for paid job %s; other actuators NOT started", parts[3], current_job)
+        return False
+    if not line.startswith("FAULT|"):
+        return False
+    parts = line.split("|")
+    if len(parts) != 3 or checked_job_id(parts[1]) != current_job or not X_FAULT_PATTERN.fullmatch(parts[2]):
+        raise HardwareBridgeError("Invalid or unrecognized Mega X fault")
+    backend.report_error(current_job, parts[2],
+                         "Arduino X axis safety interlock: " + parts[2])
+    mega.send(f"FAULT_OK|{current_job}|{parts[2]}")
+    LOG.error("X safety fault %s on paid job %s; backend marked ERROR", parts[2], current_job)
+    return True
+
+
 def handle_event(line: str, current_job: str, backend: Backend) -> bool:
     """Return True only when a real DONE stage was accepted by backend."""
     parts = line.split("|", 2)
@@ -290,7 +317,13 @@ def run_forever(backend: Backend, mega: MegaSerial, poll_seconds: float = 3.0):
     mega.ping()
     LOG.info("Connected to Arduino Mega; never claim jobs until hardware responds")
     current_job = None
+    last_heartbeat = 0.0
     while True:
+        if current_job is not None and time.monotonic() - last_heartbeat >= 1.0:
+            # Keep the moving TB6600 axis supervised. The Mega halts motion if
+            # the serial link dies; HEARTBEAT produces no response/false stage.
+            mega.send(f"HEARTBEAT|{current_job}")
+            last_heartbeat = time.monotonic()
         if current_job is None:
             # Resume only if the SAME job is already running on the Mega.
             # If the backend has a claimed job and Mega is IDLE, fail closed.
@@ -303,7 +336,8 @@ def run_forever(backend: Backend, mega: MegaSerial, poll_seconds: float = 3.0):
                     time.sleep(poll_seconds)
                     continue
                 current_job = job_id
-                LOG.info("Recovered active LED-test job %s", current_job)
+                last_heartbeat = 0.0
+                LOG.info("Recovered active paid hardware job %s; did not restart X motion", current_job)
             elif mega_job:
                 # Recover a lost CLEAR acknowledgment only after DB says DONE.
                 # Never reset a device merely because /active returned nothing.
@@ -322,7 +356,8 @@ def run_forever(backend: Backend, mega: MegaSerial, poll_seconds: float = 3.0):
                 if job:
                     try:
                         current_job = mega.start(job)
-                        LOG.info("Paid job %s accepted by Mega; internal LED ON", current_job)
+                        last_heartbeat = 0.0
+                        LOG.info("Paid job %s accepted by Mega; internal LED ON; X homing/move supervised by limit switches", current_job)
                     except (HardwareBridgeError, OSError) as error:
                         # Serial ACK may be lost even when Mega physically acted.
                         # Leave the job PICKING for explicit reconciliation; never
@@ -334,6 +369,8 @@ def run_forever(backend: Backend, mega: MegaSerial, poll_seconds: float = 3.0):
             line = mega.read_line(.5)
             if line:
                 try:
+                    if handle_axis_event(line, current_job, backend, mega):
+                        raise HardwareBridgeError("X motor fault reported; manual inspection required")
                     finished = handle_event(line, current_job, backend)
                     parts = line.split("|", 2)
                     if len(parts) == 3 and parts[0] in ("STAGE", "QR"):
@@ -354,7 +391,7 @@ def run_forever(backend: Backend, mega: MegaSerial, poll_seconds: float = 3.0):
 
 
 def main(argv: list[str] | None = None):
-    parser = argparse.ArgumentParser(description="PERFUMIA paid-order LED bridge")
+    parser = argparse.ArgumentParser(description="PERFUMIA paid-order LED + X-axis bridge")
     parser.add_argument("--mode", choices=("probe", "audio", "live"), default="probe")
     parser.add_argument("--port", default=os.getenv("PERFUMIA_ARDUINO_PORT", "/dev/ttyUSB0"))
     parser.add_argument("--interval", type=float, default=3.0)
