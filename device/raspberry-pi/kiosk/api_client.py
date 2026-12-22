@@ -313,7 +313,10 @@ def upload_voice(order_id: str, guest_token: str, wav_file: str) -> dict:
         try:
             with urllib.request.urlopen(req, timeout=40) as response:
                 answer = response.read(32768)
-                return json.loads(answer.decode('utf-8'))
+                result = json.loads(answer.decode('utf-8'))
+                if not isinstance(result, dict) or result.get('voiceReady') is not True:
+                    raise ApiError('Backend did not confirm saving the voice note; do not continue to payment.')
+                return result
         except urllib.error.HTTPError as e:
             raise ApiError(f'Voice upload rejected by server (HTTP {e.code})') from e
         except (urllib.error.URLError, OSError, ValueError) as e:

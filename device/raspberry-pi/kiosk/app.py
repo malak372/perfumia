@@ -83,7 +83,7 @@ STAGES = {
     "details": ("07 / FINISHING TOUCH", "The most personal", "details matter.", "Any final details you'd love us to know?"),
     "results": ("08 / YOUR EDIT", "Curated with", "care, just for you.", "Real recommendations from our available collection."),
     "checkout": ("09 / YOUR DETAILS", "The finishing", "touches.", "Leave your contact details for your gift request."),
-    "message": ("10 / YOUR MESSAGE", "Make it", "personal.", "Keep your suggested message, customize it, or add your voice."),
+    "message": ("10 / YOUR MESSAGE", "Make it", "personal.", "Record your voice, listen, and save it with your order."),
     "catalog_detail": ("PERFUME DETAILS", "The fragrance", "story.", "Full description from our PERFUMIA collection."),
     "payment": ("PAYMENT", "Secure Stripe", "checkout.", "Scan the QR using your phone to pay securely."),
     "success": ("11 / A NEW STORY", "Your gift story", "beautifully begins.", "Your request has been securely registered."),
@@ -1112,7 +1112,7 @@ class Atelier(QWidget):
         if self.stage in ("payment", "success") and self.order and time.monotonic() - self._last_poll > 8:
             self._last_poll = time.monotonic()
             self.refresh_tracking()
-        if not self.busy and self.stage not in ("welcome", "payment", "success") and time.monotonic() - self.last_activity > 240:
+        if (not self.busy and self.recorder.process is None and self.stage not in ("welcome", "payment", "success") and time.monotonic() - self.last_activity > 240):
             self.editor = None
             self.reset_values()
             self.move("welcome")
@@ -1617,7 +1617,7 @@ class Atelier(QWidget):
             "details": "Optional touches help shape the perfect suggestion.",
             "results": "Up to three real suggestions from the live collection.",
             "checkout": "A contact email is needed to save your order.",
-            "message": "Keep the suggested greeting, customize it, and optionally add voice.",
+            "message": "Keep the greeting or record a voice note. STOP finishes the recording; it uploads with your order.",
             "payment": "Scan the QR code to pay with Stripe. Card details never touch the kiosk.",
             "success": "Payment and hardware progress are verified by the server."
         }[self.stage]
@@ -2089,15 +2089,15 @@ class Atelier(QWidget):
             self.button(p, QRectF(776, 437, 186, 44), "DELETE VOICE", "voice_delete", outline=True, small=True,
                         enabled=bool(self.recorder.file or getattr(self.recorder, "has_recording", False)))
             if getattr(self.recorder, "local_only", False):
-                guidance = ("تجربة صوت محلية فقط، حتى ٩ ثوانٍ. لا تُرسل التسجيل للهدية؛ لإرساله تحتاجين ميكروفون USB"
+                guidance = ("تسجيل ISD1820 محلي حتى ٩ ثوانٍ؛ الصوت لا يُرسل مع الطلب"
                             if self.language == "ar" else
-                            "LOCAL DEMO · max 9 seconds · audio stays on the chip; USB mic required for upload")
+                            "ISD1820 LOCAL AUDIO · up to 9s in firmware · not sent with the order")
             elif getattr(self.recorder, "chip", None) is not None:
                 guidance = ("USB يسجّل حتى تضغطي إيقاف؛ ISD يعيد أول ٩ ثوانٍ فقط" if self.language == "ar" else
                             "USB records until STOP · ISD replays only the first 9 seconds")
             else:
-                guidance = ("سجّلي حتى تضغطي إيقاف، وبعدها يمكن رفع الصوت مع الطلب" if self.language == "ar" else
-                            "Record until you press STOP · audio uploads with your order")
+                guidance = ("سجّلي حتى تضغطي إيقاف؛ الصوت يُرفع مع الطلب قبل الدفع" if self.language == "ar" else
+                            "Record until STOP · voice uploads with order before payment")
             if self.error:
                 guidance = self.error if len(self.error) < 95 else self.error[:92] + "…"
             self.fit_text(p, QRectF(417, 489, 540, 18), guidance, 10, MUTED,
